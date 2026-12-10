@@ -119,6 +119,16 @@ func TestTemplatesRender(t *testing.T) {
 			data["TotalOut"] = int64(0)
 			data["TotalTime"] = int64(0)
 		}
+		if name == "admin_sessions" {
+			data["Sessions"] = []sessionRow{{
+				RadiusSession: model.RadiusSession{Username: "g_test", StartedAt: 100, Active: true},
+				PlanName:      "Test",
+				HasQuota:      true,
+				SpeedDown:     40000,
+				SpeedUp:       40000,
+				SpeedSource:   "купон",
+			}}
+		}
 		if name == "admin_settings" {
 			data["FTPEnabled"] = false
 			data["FTPLastAt"] = "—"

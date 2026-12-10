@@ -25,7 +25,7 @@
             {{if .HasQuota}}
               {{if .TimeUnlimited}}время: ∞{{else}}время: {{.RemainingSec | duration}}{{end}}<br>
               трафик: {{if .TrafficUnlimited}}∞{{else if .Throttled}}0 Б из {{traffic .PlanTraffic}} · {{ratePretty .PlanSpeedDown}}<br><span class="muted small-text">{{if .PlanThrottleSize}}после лимита: {{.TrafficLeft | bytes}} из {{traffic .PlanThrottleSize}} · {{ratePretty .PlanThrottleDown}}{{else}}включён безлимит {{ratePretty .PlanThrottleDown}}{{end}}</span>{{else if .TrafficExhausted}}исчерпан из {{traffic .PlanTraffic}} · {{ratePretty .PlanSpeedDown}}{{else}}{{.TrafficLeft | bytes}} из {{traffic .PlanTraffic}} · {{ratePretty .PlanSpeedDown}}{{end}}
-              {{if .SpeedDown}}<br><span class="muted small-text">скорость: {{if eq .SpeedDown .SpeedUp}}{{ratePretty .SpeedDown}}{{else}}{{ratePretty .SpeedDown}}/{{ratePretty .SpeedUp}}{{end}}{{if .SpeedSource}} ({{.SpeedSource}}){{end}}</span>{{end}}
+              {{if .SpeedDown}}<br><span class="muted small-text">скорость: {{ratePair .SpeedDown .SpeedUp}}{{if .SpeedSource}} ({{.SpeedSource}}){{end}}</span>{{end}}
               {{if .EndsAt}}<br><span class="muted small-text">доступ до {{ts .EndsAt}}</span>{{end}}
             {{else}}—{{end}}
           </td>

@@ -103,9 +103,15 @@ func (s *Server) parseTemplates() (map[string]*template.Template, error) {
 		"clock":      func(m int) string { return fmt.Sprintf("%02d:%02d", m/60, m%60) },
 		"rate":       formatRateKbps,
 		"ratePretty": formatRatePretty,
-		"rateHuman":  formatRateHuman,
-		"intValue":   func(v int64) int { return int(v) },
-		"safeURL":    func(v string) template.URL { return template.URL(v) },
+		"ratePair": func(down, up int) string {
+			if down == up {
+				return formatRatePretty(down)
+			}
+			return formatRatePretty(down) + "/" + formatRatePretty(up)
+		},
+		"rateHuman": formatRateHuman,
+		"intValue":  func(v int64) int { return int(v) },
+		"safeURL":   func(v string) template.URL { return template.URL(v) },
 		"adHours": func(m int) string {
 			return fmt.Sprintf("%g", float64(m)/60)
 		},
