@@ -138,6 +138,33 @@
     <p><a class="btn" href="/static/routeros-hap-reference.rsc" download>Скачать routeros-hap-reference.rsc</a></p>
     <p class="muted">Пароли, API-ключи, подписки и DHCP-lease удалены. Замените <code>CHANGE_ME</code> на свои значения и проверьте конфиг перед применением.</p>
 
+    <h2>Запуск на ARM64 и amd64</h2>
+    <p>Ниже — последовательность запуска по конфигу боевого hAP ax2. Для ARM64 используйте файл <code>hotspot-auth-standalone-arm64.tar</code>, для CHR/x86 — <code>hotspot-auth-standalone-amd64.tar</code>. Пути <code>/usb1</code> замените на свой диск, если он называется иначе.</p>
+    <ol class="steps">
+      <li>Установите пакет <code>container</code> и включите режим контейнеров: <code>/system/device-mode/update container=yes</code>.</li>
+      <li>Подготовьте каталоги на внешнем диске: <code>usb1/ld</code>, <code>usb1/td</code>, <code>usb1/hotspot</code>, <code>usb1/hotspot-data</code>.</li>
+      <li>Загрузите образ в Files: <code>usb1/hotspot-auth-standalone-arm64.tar</code> или <code>usb1/hotspot-auth-standalone-amd64.tar</code>.</li>
+      <li>Создайте <code>ENV_HS</code>, mount-списки <code>MOUNT_HS</code> и <code>MOUNT_HOTSPOT</code>, veth <code>veth-hs</code>, VLAN 41 и DHCP-HotSpot.</li>
+      <li>Добавьте RADIUS, профиль <code>hsprof1</code> и HotSpot <code>hotspot41</code>.</li>
+      <li>Создайте и запустите контейнер <code>hotspot-auth</code> с <code>user=0:0</code>, затем откройте <code>http://172.16.40.3:8081/setup</code>.</li>
+      <li>Добавьте портал и адрес сервиса в walled garden, проверьте сессии и RADIUS accounting.</li>
+    </ol>
+    <p><b>ARM64:</b></p>
+    <pre><code>/container/add name=hotspot-auth interface=veth-hs envlists=ENV_HS \
+  mountlists=MOUNT_HS,MOUNT_HOTSPOT \
+  file=usb1/hotspot-auth-standalone-arm64.tar \
+  root-dir=/usb1/hotspot logging=yes start-on-boot=yes user=0:0 \
+  dns=172.16.41.1
+/container/start [find name=hotspot-auth]</code></pre>
+    <p><b>amd64 (CHR / x86):</b></p>
+    <pre><code>/container/add name=hotspot-auth interface=veth-hs envlists=ENV_HS \
+  mountlists=MOUNT_HS,MOUNT_HOTSPOT \
+  file=usb1/hotspot-auth-standalone-amd64.tar \
+  root-dir=/usb1/hotspot logging=yes start-on-boot=yes user=0:0 \
+  dns=172.16.41.1
+/container/start [find name=hotspot-auth]</code></pre>
+    <p class="muted">Полный набор команд — в скачанном <code>routeros-hap-reference.rsc</code>. Замените <code>RADIUS_SECRET</code> на секрет из мастера настройки и не публикуйте его.</p>
+
     <h2>Ограничения</h2>
     <ul class="steps">
       <li>HTTPS-портал и HTTP-форма HotSpot могут вызвать mixed content — используйте согласованную схему.</li>

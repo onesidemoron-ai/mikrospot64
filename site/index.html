@@ -758,6 +758,34 @@
           <p><a class="btn btn-ghost" href="/routeros-hap-reference.rsc" download>Скачать routeros-hap-reference.rsc</a></p>
         </div>
 
+        <details class="card" style="margin-top:16px">
+          <summary><b>Запуск на ARM64 и amd64: по шагам</b></summary>
+          <ol style="margin:12px 0 0; padding-left:20px">
+            <li>Установите пакет <code>container</code> и включите режим: <code>/system/device-mode/update container=yes</code>.</li>
+            <li>Создайте на внешнем диске каталоги <code>usb1/ld</code>, <code>usb1/td</code>, <code>usb1/hotspot</code>, <code>usb1/hotspot-data</code>.</li>
+            <li>Загрузите <code>hotspot-auth-standalone-arm64.tar</code> для ARM64 или <code>...-amd64.tar</code> для CHR/x86 в Files.</li>
+            <li>Создайте <code>ENV_HS</code> с <code>RADIUS_SECRET</code>, mount-списки <code>MOUNT_HS</code>, <code>MOUNT_HOTSPOT</code>, veth <code>veth-hs</code>, VLAN 41 и DHCP-HotSpot.</li>
+            <li>Добавьте RADIUS, профиль <code>hsprof1</code> и HotSpot <code>hotspot41</code>.</li>
+            <li>Создайте контейнер с <code>user=0:0</code> и запустите его.</li>
+            <li>Откройте <code>http://172.16.40.3:8081/setup</code>, добавьте портал и сервис в walled garden.</li>
+          </ol>
+          <p style="margin:12px 0 4px"><b>ARM64:</b></p>
+          <div class="code"><code>/container/add name=hotspot-auth interface=veth-hs envlists=ENV_HS \
+  mountlists=MOUNT_HS,MOUNT_HOTSPOT \
+  file=usb1/hotspot-auth-standalone-arm64.tar \
+  root-dir=/usb1/hotspot logging=yes start-on-boot=yes user=0:0 \
+  dns=172.16.41.1
+/container/start [find name=hotspot-auth]</code></div>
+          <p style="margin:12px 0 4px"><b>amd64 (CHR / x86):</b></p>
+          <div class="code"><code>/container/add name=hotspot-auth interface=veth-hs envlists=ENV_HS \
+  mountlists=MOUNT_HS,MOUNT_HOTSPOT \
+  file=usb1/hotspot-auth-standalone-amd64.tar \
+  root-dir=/usb1/hotspot logging=yes start-on-boot=yes user=0:0 \
+  dns=172.16.41.1
+/container/start [find name=hotspot-auth]</code></div>
+          <p class="muted" style="margin:10px 0 0">Остальные команды — в <code>routeros-hap-reference.rsc</code>. Замените <code>CHANGE_ME</code> на RADIUS-секрет из мастера настройки.</p>
+        </details>
+
         <div class="steps" style="margin-top:22px">
           <div class="step">
             <div>
