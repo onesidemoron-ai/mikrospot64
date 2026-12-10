@@ -204,6 +204,13 @@
     }
     .code code { white-space: pre; }
     .code .c { color: #7f96ad; }
+    .config {
+      background: #0d1726; color: #d9e6f2; border-radius: 14px; padding: 18px;
+      max-height: 420px; overflow: auto; font-size: 12px; line-height: 1.55;
+      border: 1px solid #1f324a;
+      font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+      white-space: pre;
+    }
     .table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
     table { width: 100%; border-collapse: collapse; min-width: 520px; }
     th, td { text-align: left; padding: 12px 14px; border-bottom: 1px solid var(--line); font-size: 14px; }
@@ -725,85 +732,97 @@
       <div class="container">
         <div class="section-head">
           <h2>Установка</h2>
-          <p>Три варианта: контейнер на RouterOS, CHR/x86 или отдельный сервер. После запуска откройте мастер настройки и подключите MikroTik по RADIUS.</p>
+          <p>Один вариант для MikroTik: контейнер на RouterOS 7 для ARM32, ARM64 или amd64. После запуска откройте мастер настройки и подключите HotSpot по RADIUS.</p>
         </div>
 
-        <div class="grid grid-2" style="margin-bottom:16px">
-          <div class="card">
-            <h3>Вариант 1. Контейнер на RouterOS 7</h3>
-            <p>Для ARM32, ARM64 и amd64 роутеров. Самый компактный вариант: всё работает на MikroTik.</p>
-            <ul>
-              <li>нужен USB-порт для Flash-карты или PCIe/M.2 для NVMe;</li>
-              <li>загрузите образ <code>hotspot-auth-standalone-arm32.tar</code>, <code>...-arm64.tar</code> или <code>...-amd64.tar</code> в Files;</li>
-              <li>создайте контейнер, veth-интерфейс и окружение;</li>
-              <li>запустите контейнер и откройте <code>http://IP:8081/setup</code>;</li>
-              <li>точные команды — в <code>deploy/routeros/container.rsc</code> из комплекта.</li>
-            </ul>
-          </div>
-          <div class="card">
-            <h3>Вариант 2. CHR или отдельный сервер</h3>
-            <p>Для MIPS-роутеров, больших сетей и виртуальных машин. MikroTik направляется на сервис по RADIUS.</p>
-            <ul>
-              <li>загрузите образ через <code>docker load</code>;</li>
-              <li>запустите контейнер с портами 8080, 8081, 1812, 1813, 3799, 5060;</li>
-              <li>откройте <code>http://IP:8081/setup</code>;</li>
-              <li>настройте MikroTik по RADIUS.</li>
-            </ul>
-          </div>
-        </div>
-
-        <div class="card" style="margin-top:16px">
-          <h3>Пример реального конфига MikroTik</h3>
-          <p>Обезличенный экспорт с боевого hAP ax2: контейнер, veth, VLAN HotSpot, RADIUS, walled garden и профиль HotSpot. Пароли, API-ключи, подписки и DHCP-lease удалены — замените <code>CHANGE_ME</code> на свои значения.</p>
-          <p><a class="btn btn-ghost" href="/routeros-hap-reference.rsc" download>Скачать routeros-hap-reference.rsc</a></p>
+        <div class="card">
+          <h3>Контейнер на RouterOS 7</h3>
+          <p>Самый компактный вариант: сервис работает прямо на MikroTik. Нужен внешний накопитель — USB Flash или NVMe через PCIe/M.2.</p>
+          <ul>
+            <li>загрузите образ <code>hotspot-auth-standalone-arm32.tar</code>, <code>...-arm64.tar</code> или <code>...-amd64.tar</code> в Files;</li>
+            <li>создайте контейнер, veth-интерфейс, VLAN и окружение;</li>
+            <li>запустите контейнер и откройте <code>http://IP:8081/setup</code>;</li>
+            <li>полная последовательность команд — в примере ниже.</li>
+          </ul>
         </div>
 
         <details class="card" style="margin-top:16px">
-          <summary><b>Запуск на ARM64 и amd64: по шагам</b></summary>
-          <ol style="margin:12px 0 0; padding-left:20px">
+          <summary><b>Пример настройки MikroTik: ARM64 и amd64</b></summary>
+          <p style="margin:12px 0 6px">Ниже — рабочий пример с боевого hAP ax2. Для ARM64 используется <code>...-arm64.tar</code>, для CHR/x86 замените файл на <code>...-amd64.tar</code>. Путь <code>/usb1</code> замените на имя своего диска.</p>
+          <ol style="margin:7px 0 10px; padding-left:20px">
             <li>Установите пакет <code>container</code> и включите режим: <code>/system/device-mode/update container=yes</code>.</li>
-            <li>Создайте на внешнем диске каталоги <code>usb1/ld</code>, <code>usb1/td</code>, <code>usb1/hotspot</code>, <code>usb1/hotspot-data</code>.</li>
-            <li>Загрузите <code>hotspot-auth-standalone-arm64.tar</code> для ARM64 или <code>...-amd64.tar</code> для CHR/x86 в Files.</li>
-            <li>Создайте <code>ENV_HS</code> с <code>RADIUS_SECRET</code>, mount-списки <code>MOUNT_HS</code>, <code>MOUNT_HOTSPOT</code>, veth <code>veth-hs</code>, VLAN 41 и DHCP-HotSpot.</li>
-            <li>Добавьте RADIUS, профиль <code>hsprof1</code> и HotSpot <code>hotspot41</code>.</li>
-            <li>Создайте контейнер с <code>user=0:0</code> и запустите его.</li>
-            <li>Откройте <code>http://172.16.40.3:8081/setup</code>, добавьте портал и сервис в walled garden.</li>
+            <li>Создайте каталоги <code>usb1/ld</code>, <code>usb1/td</code>, <code>usb1/hotspot</code>, <code>usb1/hotspot-data</code>.</li>
+            <li>Загрузите образ в Files.</li>
+            <li>Выполните конфиг ниже, заменив <code>CHANGE_ME</code> на RADIUS-секрет.</li>
+            <li>Запустите контейнер и откройте <code>http://172.16.40.3:8081/setup</code>.</li>
           </ol>
-          <p style="margin:12px 0 4px"><b>ARM64:</b></p>
-          <div class="code"><code>/container/add name=hotspot-auth interface=veth-hs envlists=ENV_HS \
-  mountlists=MOUNT_HS,MOUNT_HOTSPOT \
-  file=usb1/hotspot-auth-standalone-arm64.tar \
-  root-dir=/usb1/hotspot logging=yes start-on-boot=yes user=0:0 \
-  dns=172.16.41.1
-/container/start [find name=hotspot-auth]</code></div>
-          <p style="margin:12px 0 4px"><b>amd64 (CHR / x86):</b></p>
-          <div class="code"><code>/container/add name=hotspot-auth interface=veth-hs envlists=ENV_HS \
-  mountlists=MOUNT_HS,MOUNT_HOTSPOT \
-  file=usb1/hotspot-auth-standalone-amd64.tar \
-  root-dir=/usb1/hotspot logging=yes start-on-boot=yes user=0:0 \
-  dns=172.16.41.1
-/container/start [find name=hotspot-auth]</code></div>
-          <p class="muted" style="margin:10px 0 0">Остальные команды — в <code>routeros-hap-reference.rsc</code>. Замените <code>CHANGE_ME</code> на RADIUS-секрет из мастера настройки.</p>
+          <pre class="config"><code>/container config
+set layer-dir=/usb1/ld registry-url=https://registry-1.docker.io tmpdir=/usb1/td
+/container envs
+add key=ADMIN_BASE_URL list=ENV_HS value=http://auth.example.ru:8081
+add key=APP_ENV list=ENV_HS value=prod
+add key=AUTH_FALLBACK list=ENV_HS value=sms
+add key=AUTH_PRIMARY list=ENV_HS value=call
+add key=CURRENCY list=ENV_HS value=RUB
+add key=DATA_DIR list=ENV_HS value=/data
+add key=HOTSPOT_HTML_DIR list=ENV_HS value=/hotspot-html
+add key=NETFLOW_ALLOWED_SOURCES list=ENV_HS value=172.16.40.1/32
+add key=NETFLOW_DB_PATH list=ENV_HS value=/data/netflow.db
+add key=NETFLOW_ENABLED list=ENV_HS value=true
+add key=NETFLOW_LISTEN list=ENV_HS value=:2055
+add key=NETFLOW_RETENTION_DAYS list=ENV_HS value=365
+add key=PORTAL_BASE_URL list=ENV_HS value=http://auth.example.ru:8080
+add key=RADIUS_SECRET list=ENV_HS value=CHANGE_ME
+add key=SIP_ENABLED list=ENV_HS value=true
+add key=SIP_EXTERNAL_IP list=ENV_HS value=""
+add key=SITE_NAME list=ENV_HS value=""
+add key=SMS_ALLOWED_COUNTRIES list=ENV_HS value=RU,KZ,BY
+add key=SMS_DEFAULT_COUNTRY list=ENV_HS value=RU
+add key=TZ list=ENV_HS value=Europe/Moscow
+/container mounts
+add dst=/data list=MOUNT_HS src=/usb1/hotspot-data
+/ip dhcp-server network
+add address=172.16.41.0/24 comment=DHCP-HotSpot dns-server=172.16.41.1 gateway=172.16.41.1
+/ip dns forwarders
+add dns-servers=77.88.8.7,77.88.8.3
+/ip pool
+add name=DHCP-HotSpot ranges=172.16.41.2-172.16.41.254
+/ip traffic-flow target
+add dst-address=172.16.40.3 src-address=172.16.40.1
+/radius
+add address=172.16.40.3 require-message-auth=no service=hotspot src-address=172.16.40.1
+/radius incoming
+set accept=yes
+/interface veth
+add address=172.16.40.3/24 container-mac-address=68:89:3D:33:E6:C1 dhcp=no gateway=172.16.40.1 gateway6="" mac-address=68:89:3D:33:E6:C0 name=veth-hs
+/interface vlan
+add comment=HotSpot interface=bridgeLAN name=vlan41 vlan-id=41
+/ip address
+add address=172.16.41.1/24 comment=HotSpot interface=vlan41
+/ip dhcp-server
+add address-pool=DHCP-HotSpot interface=vlan41 lease-time=8h name=DHCP-HotSpot
+/ip dns
+set allow-remote-requests=yes
+/container
+add dns=172.16.41.1 envlists=ENV_HS file=usb1/hotspot-auth-standalone-arm64.tar interface=veth-hs layer-dir="" logging=yes mountlists=MOUNT_HS,MOUNT_HOTSPOT name=hotspot-auth root-dir=/usb1/hotspot start-on-boot=yes user=0:0
+/ip hotspot user profile
+set [ find default=yes ] add-mac-cookie=no keepalive-timeout=10s parent-queue=WAN queue-type=default-small status-autorefresh=30s
+/ip hotspot profile
+set [ find default=yes ] login-by=http-chap,http-pap
+add hotspot-address=172.16.41.1 login-by=http-chap,http-pap name=hsprof1 radius-interim-update=20s use-radius=yes
+/ip hotspot
+add address-pool=DHCP-HotSpot addresses-per-mac=1 disabled=no idle-timeout=8h1m interface=vlan41 keepalive-timeout=8h10s name=hotspot41 profile=hsprof1
+/ip hotspot walled-garden
+add comment="place hotspot rules here" disabled=yes
+add dst-host=mikrotik.example.ru server=hotspot41
+/ip hotspot walled-garden ip
+add action=accept disabled=no dst-address=172.16.40.3 !dst-address-list !dst-port !protocol !src-address !src-address-list
+add action=accept disabled=no dst-address=176.124.212.25 !dst-address-list !dst-port !protocol !src-address !src-address-list
+/ip traffic-flow
+set active-flow-timeout=5m interfaces=vlan41</code></pre>
         </details>
 
         <div class="steps" style="margin-top:22px">
-          <div class="step">
-            <div>
-              <h3>Запустите сервис</h3>
-              <p>Docker-пример: каталог <code>/data</code> для SQLite и мастер-ключа, порт 8081 — только LAN.</p>
-              <div class="code"><code>docker load -i hotspot-auth-standalone-amd64.tar
-
-docker run -d --name hotspot-auth \
-  --restart unless-stopped \
-  --env-file .env \
-  -p 8080:8080 \
-  -p 127.0.0.1:8081:8081 \
-  -p 1812:1812/udp -p 1813:1813/udp -p 3799:3799/udp \
-  -p 5060:5060/udp -p 5060:5060/tcp \
-  -v /opt/mikrospot/data:/data \
-  hotspot-auth:standalone-amd64</code></div>
-            </div>
-          </div>
           <div class="step">
             <div>
               <h3>Пройдите мастер настройки</h3>
