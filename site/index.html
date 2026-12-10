@@ -560,6 +560,25 @@
             </div>
           </div>
         </div>
+
+        <div class="sub-section">
+          <div class="section-head">
+            <h2 id="roles">Права администраторов</h2>
+            <p>Встроенные роли задают базовый набор прав. В карточке администратора доступ можно точечно ограничить или расширить.</p>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Роль</th><th>Что может</th><th>Ограничения</th></tr></thead>
+              <tbody>
+                <tr><td><b>Владелец</b></td><td>Полный доступ ко всем разделам, включая администраторов, SIP, SMS, настройки и TLS.</td><td>—</td></tr>
+                <tr><td><b>Администратор</b></td><td>Все разделы и настройки: пользователи, тарифы, ваучеры, купоны, SIP, SMS, реклама, отчёты, TLS.</td><td>Не управляет администраторами.</td></tr>
+                <tr><td><b>Оператор</b></td><td>Просмотр всех разделов; изменение пользователей, сессий, заявок, ваучеров и рекламы.</td><td>Без SIP, настроек, TLS, шаблона HotSpot и администраторов. Не может удалять пользователей и отключать тарифы.</td></tr>
+                <tr><td><b>Наблюдатель</b></td><td>Только просмотр разделов и отчётов.</td><td>Без SIP, SMS, настроек, TLS и администраторов.</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="muted" style="margin-top:10px">Пароли администраторов хранятся в виде хэшей, вход можно защитить TOTP. Все действия записываются в журнал.</p>
+        </div>
       </div>
     </section>
 
@@ -744,6 +763,7 @@
             <li>запустите контейнер и откройте <code>http://IP:8081/setup</code>;</li>
             <li>полная последовательность команд — в примере ниже.</li>
           </ul>
+          <p><a class="btn btn-ghost" href="https://github.com/onesidemoron-ai/mikrospot64/tree/main/dist" target="_blank" rel="noopener">Скачать образы на GitHub</a></p>
         </div>
 
         <details class="card" style="margin-top:16px">
@@ -977,7 +997,7 @@ add action=accept dst-host=&lt;ДОМЕН-ПОРТАЛА&gt;</code></div>
           </details>
           <details>
             <summary>Где взять образ и инструкции?</summary>
-            <p>Комплект поставки содержит образы ARM32/ARM64/amd64, скрипты RouterOS и инструкции. Для самостоятельной установки используйте раздел «Установка»; если нужен результат под ключ — закажите настройку.</p>
+            <p>Образы ARM32/ARM64/amd64, скрипты RouterOS и инструкции лежат в GitHub: <a href="https://github.com/onesidemoron-ai/mikrospot64/tree/main/dist" target="_blank" rel="noopener">github.com/onesidemoron-ai/mikrospot64 → dist</a>. Для самостоятельной установки используйте раздел «Установка»; если нужен результат под ключ — закажите настройку.</p>
           </details>
         </div>
       </div>
