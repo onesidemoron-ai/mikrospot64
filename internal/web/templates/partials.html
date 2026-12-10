@@ -1,0 +1,92 @@
+{{define "head"}}<!doctype html>
+<html lang="{{.Lang}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="application-name" content="MikroSpot64">
+<meta name="description" content="MikroSpot64 — авторизация MikroTik HotSpot">
+<meta property="og:site_name" content="MikroSpot64">
+<title>{{.Title}} — {{.BrandName}}</title>
+<script>window.hsLang = "{{.Lang}}"; window.HS_I18N = {{.I18NJSON}};</script>
+<script src="/static/i18n.js?v=2" defer></script>
+<script src="/static/theme.js?v=2"></script>
+<link rel="stylesheet" href="/static/app.css?v=10">
+</head>
+<body class="{{.BodyClass}}">
+{{end}}
+
+{{define "public_header"}}
+<header class="topbar">
+  <a class="brand" href="/portal"><span class="brand-mark">{{.BrandIcon}}</span> {{.BrandName}}</a>
+  <nav>
+    <a href="/portal">Подключение</a>
+    <a href="/status">Моя сессия</a>
+    <a href="/help">Помощь</a>
+  </nav>
+  <div class="lang-switch" role="group" aria-label="Language">
+    <button type="button" data-lang="ru">RU</button>
+    <button type="button" data-lang="en">EN</button>
+  </div>
+  <button class="theme-toggle" type="button" data-theme-toggle title="Светлая тема" aria-label="Светлая тема">☀</button>
+</header>
+{{end}}
+
+{{define "flash"}}
+{{if .ReadOnly}}<div class="flash">Только просмотр: изменения в этом разделе запрещены.</div>{{end}}
+{{if .OK}}<div class="flash ok">{{.OK}}</div>{{end}}
+{{if .Error}}<div class="flash err">{{.Error}}</div>{{end}}
+{{end}}
+
+{{define "admin_header"}}
+<header class="adminbar">
+  <div class="adminbar-top">
+    <a class="brand" href="/"><span class="brand-mark">{{.BrandIcon}}</span> {{.BrandName}}</a>
+    <nav class="adminnav primary">
+      {{if allow .Perms "dashboard"}}<a href="/" class="{{if eq .Page "dashboard"}}active{{end}}">Обзор</a>{{end}}
+      {{if allow .Perms "users"}}<a href="/users" class="{{if eq .Page "users"}}active{{end}}">Пользователи</a>{{end}}
+      {{if allow .Perms "sessions"}}<a href="/sessions" class="{{if eq .Page "sessions"}}active{{end}}">Сессии</a>{{end}}
+      {{if allow .Perms "logs"}}<a href="/logs" class="{{if eq .Page "logs"}}active{{end}}">Логи</a>{{end}}
+      {{if allow .Perms "pending"}}<a href="/pending" class="{{if eq .Page "pending"}}active{{end}}">Ожидают</a>{{end}}
+      {{if allow .Perms "plans"}}<a href="/plans" class="{{if eq .Page "plans"}}active{{end}}">Тарифы</a>{{end}}
+      {{if allow .Perms "vouchers"}}<a href="/vouchers" class="{{if eq .Page "vouchers"}}active{{end}}">Ваучеры</a>{{end}}
+      {{if allow .Perms "coupons"}}<a href="/coupons" class="{{if eq .Page "coupons"}}active{{end}}">Купоны</a>{{end}}
+    </nav>
+    <div class="adminbar-right">
+      <div class="lang-switch" role="group" aria-label="Language">
+        <button type="button" data-lang="ru">RU</button>
+        <button type="button" data-lang="en">EN</button>
+      </div>
+      <button class="theme-toggle" type="button" data-theme-toggle title="Светлая тема" aria-label="Светлая тема">☀</button>
+      <span class="muted">{{.Admin.Login}}</span>
+      <form method="post" action="/logout" class="inline">
+        <input type="hidden" name="csrf" value="{{.CSRF}}">
+        <button class="btn ghost small" type="submit">Выйти</button>
+      </form>
+    </div>
+  </div>
+  <nav class="adminnav secondary">
+    {{if allow .Perms "netflow"}}<a href="/netflow" class="{{if eq .Page "netflow"}}active{{end}}">NetFlow</a>{{end}}
+    {{if allow .Perms "clickhouse"}}<a href="/clickhouse" class="{{if eq .Page "clickhouse"}}active{{end}}">ClickHouse</a>{{end}}
+    {{if and .SMSEnabled (allow .Perms "sms")}}<a href="/sms" class="{{if eq .Page "sms"}}active{{end}}">SMS</a>{{end}}
+    {{if allow .Perms "logs"}}<a href="/codes" class="{{if eq .Page "codes"}}active{{end}}">События</a>{{end}}
+    {{if allow .Perms "ads"}}<a href="/ads" class="{{if eq .Page "ads"}}active{{end}}">Реклама</a>{{end}}
+    {{if allow .Perms "sip"}}<a href="/sip" class="{{if eq .Page "sip"}}active{{end}}">SIP</a>{{end}}
+    {{if allow .Perms "settings"}}<a href="/nas" class="{{if eq .Page "nas"}}active{{end}}">NAS</a>{{end}}
+    {{if allow .Perms "reports"}}<a href="/reports" class="{{if eq .Page "reports"}}active{{end}}">Отчёты</a>{{end}}
+    {{if allow .Perms "settings"}}<a href="/settings" class="{{if eq .Page "settings"}}active{{end}}">Настройки</a>{{end}}
+    {{if allow .Perms "tls"}}<a href="/tls" class="{{if eq .Page "tls"}}active{{end}}">TLS</a>{{end}}
+    {{if allow .Perms "hotspot"}}<a href="/hotspot-template" class="{{if eq .Page "hotspot"}}active{{end}}">Шаблон</a>{{end}}
+    {{if allow .Perms "help"}}<a href="/help" class="{{if eq .Page "help"}}active{{end}}">Справка</a>{{end}}
+    {{if allow .Perms "admins"}}<a href="/admins" class="{{if eq .Page "admins"}}active{{end}}">Администраторы</a>{{end}}
+  </nav>
+</header>
+{{end}}
+
+{{define "foot"}}
+<footer class="footer">
+  <span class="footer-dev"><a href="https://MikroSpot.ru" target="_blank" rel="noopener"><b>MikroSpot64</b></a> · Разработка систем бесшовного WiFi и авторизации · <a href="https://xn----7sba7aachdbqfnhtigrl.xn--p1ai/soft/hotspot/?utm_source=HS&amp;utm_medium=referral&amp;utm_campaign=HS" target="_blank" rel="noopener" title="MikroSpot64" data-name="MikroSpot64">настройка-микротик.рф</a></span>
+  <span class="footer-version">{{.Version}}</span>
+</footer>
+</body>
+</html>
+{{end}}

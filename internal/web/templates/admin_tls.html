@@ -1,0 +1,45 @@
+{{define "page"}}{{template "head" .}}
+{{template "admin_header" .}}
+<main class="container">
+  {{template "flash" .}}
+  <h1>HTTPS / сертификат</h1>
+
+  <section class="card">
+    <h2>Текущий сертификат</h2>
+    <div class="kv">
+      <div><span>Сертификат</span><b>{{.CertFile}}</b></div>
+      <div><span>Ключ</span><b>{{.KeyFile}}</b></div>
+      <div><span>HTTPS портал</span><b>{{.HTTPS}}</b></div>
+      <div><span>HTTPS админка</span><b>{{.AdminTLS}}</b></div>
+      <div><span>Состояние</span><b>{{if .CertOK}}{{.CertName}}, до {{ts .CertUntil}}{{else}}ошибка{{end}}</b></div>
+    </div>
+    {{if .CertError}}<p class="error-text">{{.CertError}}</p>{{end}}
+    <p class="muted">После замены или генерации сертификата перезапустите контейнер.</p>
+  </section>
+
+  <section class="card">
+    <h2>Установить свой сертификат</h2>
+    <p class="muted">Вставьте PEM сертификата (можно fullchain) и приватный ключ. Сертификат должен быть выпущен для домена портала.</p>
+    <form method="post" action="/tls/save" class="form">
+      <input type="hidden" name="csrf" value="{{.CSRF}}">
+      <label>Сертификат PEM
+        <textarea name="cert" rows="10" spellcheck="false" placeholder="-----BEGIN CERTIFICATE-----"></textarea>
+      </label>
+      <label>Приватный ключ PEM
+        <textarea name="key" rows="10" spellcheck="false" placeholder="-----BEGIN PRIVATE KEY-----"></textarea>
+      </label>
+      <div class="form-actions"><button class="btn primary" type="submit">Сохранить сертификат</button></div>
+    </form>
+  </section>
+
+  <section class="card">
+    <h2>Самоподписанный сертификат</h2>
+    <p>Создать новый self-signed сертификат для портала и админки. Браузер покажет предупреждение — это нормально для самоподписанного сертификата.</p>
+    <form method="post" action="/tls/generate" class="inline">
+      <input type="hidden" name="csrf" value="{{.CSRF}}">
+      <button class="btn" type="submit" onclick="return confirm('Заменить текущий сертификат самоподписанным?')">Сгенерировать self-signed</button>
+    </form>
+  </section>
+</main>
+{{template "foot" .}}
+{{end}}

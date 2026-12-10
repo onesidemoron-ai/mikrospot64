@@ -1,0 +1,175 @@
+{{define "page"}}{{template "head" .}}
+{{template "admin_header" .}}
+<main class="container wide">
+  {{template "flash" .}}
+  <h1>Пользователи</h1>
+
+  <section class="card">
+    <h2>Новый локальный пользователь</h2>
+    <form method="post" action="/users/local" class="form grid-form">
+      <input type="hidden" name="csrf" value="{{.CSRF}}">
+      <label>Логин <input name="login" required minlength="3" maxlength="32" pattern="[A-Za-z0-9._-]+" placeholder="guest1"></label>
+      <label>Пароль <input name="password" type="password" required minlength="6" placeholder="минимум 6 символов"></label>
+      <label>Тариф
+        <select name="plan_id">
+          <option value="">— без тарифа —</option>
+          {{range .Plans}}<option value="{{.ID}}">{{.Name}}</option>{{end}}
+        </select>
+      </label>
+      <div class="form-actions"><button class="btn primary" type="submit">Создать</button></div>
+    </form>
+    <p class="muted">Логин и пароль вводятся на стандартной странице HotSpot. Тариф можно сменить позже, купоны и срок действия — в строке пользователя.</p>
+  </section>
+
+  <section class="card">
+    <h2>Пользователи</h2>
+    <form method="get" action="/users" class="row" style="margin-bottom:14px">
+      <input name="q" value="{{.Query}}" placeholder="ID, логин, g_… или телефон" class="grow">
+      <button class="btn" type="submit">Найти</button>
+      {{if .Query}}<a class="btn ghost" href="/users">Сбросить</a>{{end}}
+    </form>
+    <p class="muted">Сортировка:
+      <a href="/users?sort=last{{if .Query}}&q={{.Query}}{{end}}">по последнему использованию</a> ·
+      <a href="/users?sort=created{{if .Query}}&q={{.Query}}{{end}}">по созданию</a>
+    </p>
+    {{if .SearchMiss}}<p class="error-text">Пользователь не найден. Ищите по ID, логину, имени сессии g_… или номеру телефона.</p>{{end}}
+    {{if .Users}}
+    <table class="table">
+      <thead><tr><th>Пользователь</th><th>Тариф</th><th>Ручные параметры</th><th>Осталось</th><th>Тип</th><th>Статус</th><th>Актив.</th><th>Использован</th><th>Создан</th><th>Действия</th></tr></thead>
+      <tbody>
+      {{range .Users}}
+        <tr>
+          <td>
+            {{if .Login}}<code>{{.Login}}</code><br>{{end}}
+            {{if .GrantUsername}}<code>{{.GrantUsername}}</code><br>{{end}}
+            {{if .Phone}}<span class="small-text">Телефон: <b>{{.Phone}}</b></span><br>{{end}}
+            {{if .MAC}}<span class="small-text">MAC: <code>{{.MAC}}</code></span><br>{{end}}
+            {{if .AdExempt}}<span class="pill ok">VIP</span><br>{{end}}
+            <span class="muted small-text">ID: {{.ID}}</span>
+          </td>
+          <td>{{if .PlanName}}<b>{{.PlanName}}</b>{{if .PlanID}}<br><span class="muted small-text">{{.PlanID}}</span>{{end}}{{else}}—{{end}}</td>
+          <td class="nowrap">{{range .Manual}}<span class="pill">{{.}}</span><br>{{else}}—{{end}}</td>
+          <td class="nowrap">
+            {{if .HasQuota}}
+              {{if .TimeUnlimited}}время: ∞{{else}}время: {{.RemainingSec | duration}}{{end}}<br>
+              трафик: {{if .TrafficUnlimited}}∞{{else if .TrafficExhausted}}исчерпан{{else}}{{.TrafficLeft | bytes}}{{end}}
+              {{if .SpeedDown}}<br><span class="muted small-text">скорость: {{rate .SpeedDown}}/{{rate .SpeedUp}}{{if .SpeedLimited}} (после лимита){{end}}</span>{{end}}
+              {{if .EndsAt}}<br><span class="muted small-text">доступ до {{ts .EndsAt}}</span>{{end}}
+            {{else}}—{{end}}
+          </td>
+          <td>{{kindName .Kind}}</td>
+          <td>{{if .Orphan}}<span class="pill danger">нет записи</span>{{else}}<span class="pill {{if eq .Status "active"}}ok{{else if eq .Status "blocked"}}danger{{end}}">{{statusName .Status}}</span>{{end}}</td>
+          <td>{{.ActiveSessions}}</td>
+          <td class="nowrap">{{if .LastUsedAt}}{{ts .LastUsedAt}}{{else}}—{{end}}</td>
+          <td class="nowrap">{{ts .CreatedAt}}</td>
+          <td class="actions">
+            <a class="btn small ghost" href="/users/diagnostics?user_id={{.ID}}">Диагностика</a>
+            {{if allow $.Perms "logs"}}<a class="btn small ghost" href="/logs?user_id={{.ID}}">Логи</a>{{end}}
+            <form method="post" action="/users/reset-auth" class="inline" onsubmit="return confirm('Сбросить авторизацию пользователя? Ему придётся войти заново.')">
+              <input type="hidden" name="csrf" value="{{$.CSRF}}">
+              <input type="hidden" name="user_id" value="{{.ID}}">
+              <button class="btn small ghost" type="submit">Сбросить авторизацию</button>
+            </form>
+            <form method="post" action="/users/reset-quota" class="inline" onsubmit="return confirm('Обнулить лимиты текущего тарифа?')">
+              <input type="hidden" name="csrf" value="{{$.CSRF}}">
+              <input type="hidden" name="user_id" value="{{.ID}}">
+              <input type="hidden" name="plan_id" value="">
+              <button class="btn small primary" type="submit">Обнулить лимиты</button>
+            </form>
+            <details class="inline-edit">
+              <summary class="btn small ghost">Тариф / квоты</summary>
+              <form method="post" action="/users/plan" class="form">
+                <input type="hidden" name="csrf" value="{{$.CSRF}}">
+                <input type="hidden" name="user_id" value="{{.ID}}">
+                <label>Сменить тариф
+                  <select name="plan_id">
+                    {{range $.Plans}}<option value="{{.ID}}">{{.Name}}</option>{{end}}
+                  </select>
+                </label>
+                <button class="btn small primary" type="submit">Сменить тариф</button>
+              </form>
+              <form method="post" action="/users/add-traffic" class="form">
+                <input type="hidden" name="csrf" value="{{$.CSRF}}">
+                <input type="hidden" name="user_id" value="{{.ID}}">
+                <label>Добавить трафик <input name="traffic_gb" placeholder="1G / 1024M" required></label>
+                <button class="btn small" type="submit">Добавить трафик</button>
+              </form>
+              <form method="post" action="/users/add-time" class="form">
+                <input type="hidden" name="csrf" value="{{$.CSRF}}">
+                <input type="hidden" name="user_id" value="{{.ID}}">
+                <label>Добавить время, часов <input name="time_hours" inputmode="decimal" required></label>
+                <button class="btn small" type="submit">Добавить время</button>
+              </form>
+              <form method="post" action="/users/set-speed" class="form">
+                <input type="hidden" name="csrf" value="{{$.CSRF}}">
+                <input type="hidden" name="user_id" value="{{.ID}}">
+                <label>Скорость, например 1000M / 100M / 1M / 1K <input name="speed_kbps" required></label>
+                <button class="btn small" type="submit">Установить скорость</button>
+              </form>
+            </details>
+            <details class="inline-edit">
+              <summary class="btn small ghost">Доступ</summary>
+              <form method="post" action="/users/coupon" class="form">
+                <input type="hidden" name="csrf" value="{{$.CSRF}}">
+                <input type="hidden" name="user_id" value="{{.ID}}">
+                <label>Купон <input name="code" required placeholder="код купона"></label>
+                <button class="btn small" type="submit">Применить купон</button>
+              </form>
+              <form method="post" action="/users/vip" class="form">
+                <input type="hidden" name="csrf" value="{{$.CSRF}}">
+                <input type="hidden" name="user_id" value="{{.ID}}">
+                <input type="hidden" name="exempt" value="{{if .AdExempt}}0{{else}}1{{end}}">
+                <button class="btn small {{if not .AdExempt}}ghost{{end}}" type="submit">{{if .AdExempt}}Снять VIP — реклама снова обязательна{{else}}Сделать VIP — без принудительной рекламы{{end}}</button>
+              </form>
+              {{if not .AdExempt}}
+              <form method="post" action="/users/ad-reset" class="form">
+                <input type="hidden" name="csrf" value="{{$.CSRF}}">
+                <input type="hidden" name="user_id" value="{{.ID}}">
+                <button class="btn small ghost" type="submit">Показать рекламу при следующем входе</button>
+              </form>
+              {{end}}
+              <form method="post" action="/users/expiry" class="form">
+                <input type="hidden" name="csrf" value="{{$.CSRF}}">
+                <input type="hidden" name="user_id" value="{{.ID}}">
+                <label>Действует до <input type="datetime-local" name="expires_at" value="{{dtinput .EndsAt}}" required></label>
+                <button class="btn small" type="submit">Сохранить срок</button>
+              </form>
+              {{if eq .Kind "local"}}
+              <form method="post" action="/users/password" class="form">
+                <input type="hidden" name="csrf" value="{{$.CSRF}}">
+                <input type="hidden" name="user_id" value="{{.ID}}">
+                <label>Новый пароль <input type="password" name="password" minlength="6" required></label>
+                <button class="btn small ghost" type="submit">Сменить пароль</button>
+              </form>
+              {{end}}
+            </details>
+            <form method="post" action="/users/status" class="inline">
+              <input type="hidden" name="csrf" value="{{$.CSRF}}">
+              <input type="hidden" name="user_id" value="{{.ID}}">
+              <input type="hidden" name="status" value="{{if eq .Status "blocked"}}active{{else}}blocked{{end}}">
+              <button class="btn small {{if ne .Status "blocked"}}danger{{end}}" type="submit">
+                {{if eq .Status "blocked"}}Разблокировать{{else}}Заблокировать{{end}}
+              </button>
+            </form>
+            <form method="post" action="/users/revoke" class="inline" onsubmit="return confirm('Отозвать текущий тариф, купоны и доступ пользователя?')">
+              <input type="hidden" name="csrf" value="{{$.CSRF}}">
+              <input type="hidden" name="user_id" value="{{.ID}}">
+              <button class="btn small danger" type="submit">Отозвать доступ</button>
+            </form>
+            {{if not $.IsOperator}}
+            <form method="post" action="/users/delete" class="inline" onsubmit="return confirm('Удалить пользователя и все его данные?')">
+              <input type="hidden" name="csrf" value="{{$.CSRF}}">
+              <input type="hidden" name="user_id" value="{{.ID}}">
+              <button class="btn small danger" type="submit">Удалить</button>
+            </form>
+            {{end}}
+          </td>
+        </tr>
+      {{end}}
+      </tbody>
+    </table>
+    {{else}}<p class="muted">Пользователей пока нет.</p>{{end}}
+  </section>
+</main>
+{{template "foot" .}}
+{{end}}

@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Подключение к Wi-Fi</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="box">
+  <div class="mark">◉</div>
+  <h1>Подключение к Wi-Fi</h1>
+  <p id="status">Перенаправляем на страницу авторизации…</p>
+  <a class="btn" id="go" href="https://auth.1side.ru/portal">Перейти к авторизации</a>
+  <p class="hint">Портал: auth.1side.ru</p>
+  <noscript><p>Для автоматического перехода включите JavaScript или нажмите кнопку выше.</p></noscript>
+</div>
+<script>
+(function () {
+  var linkLogin = "$(link-login-only)";
+  var mac = "$(mac)";
+  var ip = "$(ip)";
+  var portal = "https://auth.1side.ru/portal";
+  var target = portal + "?link-login-only=" + encodeURIComponent(linkLogin) +
+    "&mac=" + encodeURIComponent(mac) + "&ip=" + encodeURIComponent(ip);
+  document.getElementById("go").href = target;
+  setTimeout(function () { window.location.replace(target); }, 150);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,52 @@
+{{define "page"}}{{template "head" .}}
+{{template "admin_header" .}}
+<main class="container wide">
+  {{template "flash" .}}
+  <h1>Диагностика{{if .User.Login}}: {{.User.Login}}{{else if .Phone}}: {{.Phone}}{{end}}</h1>
+  <p><a href="/users">← К пользователям</a></p>
+
+  <section class="card">
+    <h2>Пользователь</h2>
+    <div class="kv">
+      <div><span>ID</span><b>{{.User.ID}}</b></div>
+      <div><span>Логин</span><b>{{if .User.Login}}{{.User.Login}}{{else}}—{{end}}</b></div>
+      <div><span>Телефон</span><b>{{if .Phone}}{{.Phone}}{{else}}—{{end}}</b></div>
+      <div><span>MAC</span><b>{{if .User.MAC}}{{.User.MAC}}{{else}}—{{end}}</b></div>
+      <div><span>Статус</span><b>{{.User.Status}}</b></div>
+      <div><span>VIP</span><b>{{if .User.AdExempt}}да{{else}}нет{{end}}</b></div>
+      <div><span>Создан</span><b>{{ts .User.CreatedAt}}</b></div>
+    </div>
+  </section>
+
+  {{if .HasEntitlement}}
+  <section class="card">
+    <h2>Текущий тариф</h2>
+    <div class="kv">
+      <div><span>Тариф</span><b>{{.Plan.Name}}</b></div>
+      <div><span>Осталось времени</span><b>{{.RemainingSec | duration}}</b></div>
+      <div><span>Осталось трафика</span><b>{{if .Entitlement.TrafficQuota}}{{bytes .Entitlement.TrafficLeft}}{{else}}без лимита{{end}}</b></div>
+      <div><span>Скорость</span><b>{{rate .Plan.SpeedDownKbps}}/{{rate .Plan.SpeedUpKbps}}{{if .Entitlement.Throttled}} · после лимита{{end}}</b></div>
+      <div><span>Действует до</span><b>{{ts .Entitlement.EndsAt}}</b></div>
+      {{if .Manual}}<div><span>Ручные параметры</span><b>{{range .Manual}}{{.}}<br>{{end}}</b></div>{{end}}
+    </div>
+  </section>
+  {{end}}
+
+  <section class="card">
+    <h2>События</h2>
+    <table class="table">
+      <thead><tr><th>Время</th><th>Событие</th><th>Подробности</th></tr></thead>
+      <tbody>
+      {{range .Timeline}}
+        <tr>
+          <td class="nowrap">{{ts .At}}</td>
+          <td><span class="pill {{if eq .Kind "radius_reject"}}danger{{else if eq .Kind "radius_accept"}}ok{{end}}">{{.Title}}</span></td>
+          <td class="small-text">{{.Detail}}</td>
+        </tr>
+      {{else}}<tr><td colspan="3" class="muted">Событий пока нет.</td></tr>{{end}}
+      </tbody>
+    </table>
+  </section>
+</main>
+{{template "foot" .}}
+{{end}}

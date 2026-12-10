@@ -1,0 +1,117 @@
+{{define "page"}}{{template "head" .}}
+{{template "admin_header" .}}
+<main class="container wide">
+  {{template "flash" .}}
+  <h1>SIP-транки</h1>
+  <p class="muted">Используются только входящие звонки для авторизации. Исходящие вызовы отключены. «Номер телефона для звонка» показывается гостям; если он не задан, используется DID. При нескольких включённых транках номер выбирается случайно.</p>
+
+  <section class="card">
+    <h2>Добавить транк</h2>
+    <form method="post" action="/sip/create" class="form grid-form">
+      <input type="hidden" name="csrf" value="{{.CSRF}}">
+      <label>Название <input name="name" required placeholder="Оператор"></label>
+      <label>Хост <input name="host" required placeholder="sip.example.ru"></label>
+      <label>Порт <input name="port" inputmode="numeric" value="5060"></label>
+      <label>Транспорт
+        <select name="transport"><option value="udp">UDP</option><option value="tcp">TCP</option><option value="tls">TLS</option></select>
+      </label>
+      <label>Режим регистрации
+        <select name="registration_mode"><option value="digest">digest (логин/пароль)</option><option value="ip">по IP</option></select>
+      </label>
+      <label>Логин <input name="username" autocomplete="off"></label>
+      <label>Пароль <input name="password" type="password" autocomplete="new-password"></label>
+      <label>DID (входящий номер) <input name="did" placeholder="+7 (499) 113-35-58"></label>
+      <label>Номер телефона для звонка <input name="phone" placeholder="+7 (499) 113-35-58"></label>
+      <label class="wide">Текст для звонка
+        <textarea name="call_note" rows="2" placeholder="Звонок будет сброшен автоматически."></textarea>
+      </label>
+      <label>Outbound proxy <input name="outbound_proxy" placeholder="необязательно"></label>
+      <label>Внешний IP <input name="external_ip" placeholder="необязательно"></label>
+      <label>Срок регистрации, сек <input name="expiry_sec" inputmode="numeric" value="300"></label>
+      <label>Завершение вызова
+        <select name="hangup_mode">
+          <option value="reject">reject (486)</option>
+          <option value="silent">silent (без ответа)</option>
+          <option value="answer_then_bye">ответ и сброс</option>
+        </select>
+      </label>
+      <label>Разрешённые IP/CIDR <input name="allowed_cidr" placeholder="203.0.113.0/24"></label>
+      <label class="check"><input type="checkbox" name="enabled" checked> <span>Включён</span></label>
+      <div class="form-actions"><button class="btn primary" type="submit">Добавить</button></div>
+    </form>
+    <p class="muted">Проброс порта не обязателен: при UDP внешний адрес определяется автоматически по ответу оператора (received/rport), а регистрация обновляется каждые 30 секунд и удерживает NAT-сессию. Внешний IP можно указать принудительно, если оператор не поддерживает rport.</p>
+  </section>
+
+  <section class="card">
+    <h2>Транки</h2>
+    {{if .Trunks}}
+    <table class="table">
+      <thead><tr><th>Название</th><th>Хост</th><th>DID</th><th>Номер</th><th>Режим</th><th>Статус</th><th>Регистрация</th><th></th></tr></thead>
+      <tbody>
+      {{range .Trunks}}
+        <tr>
+          <td>{{.Name}}</td>
+          <td>{{.Host}}:{{.Port}}/{{.Transport}}</td>
+          <td>{{.DID}}</td>
+          <td>{{.Phone}}</td>
+          <td>{{.RegistrationMode}}</td>
+          <td>{{if .Enabled}}<span class="pill ok">включён</span>{{else}}<span class="pill">выкл</span>{{end}}</td>
+          <td>
+            {{if not .Enabled}}
+              <span class="muted">транк выключен</span>
+            {{else if eq .RegistrationMode "ip"}}
+              <span class="muted">по IP, регистрация не нужна</span>
+            {{else}}
+              {{$tid := .ID}}
+              {{if $.Statuses}}
+                {{range $id, $st := $.Statuses}}{{if eq $id $tid}}
+                  {{if $st.Registered}}<span class="pill ok">зарегистрирован</span>{{else}}<span class="pill danger">{{if $st.LastError}}{{$st.LastError}}{{else}}нет{{end}}</span>{{end}}
+                {{end}}{{end}}
+              {{else}}<span class="muted">SIP-сервер не запущен</span>{{end}}
+            {{end}}
+          </td>
+          <td class="actions">
+            <details class="inline-edit"><summary class="btn small ghost">Изменить</summary>
+              <form method="post" action="/sip/update" class="form">
+                <input type="hidden" name="csrf" value="{{$.CSRF}}">
+                <input type="hidden" name="id" value="{{.ID}}">
+                <label>Название <input name="name" value="{{.Name}}"></label>
+                <label>Хост <input name="host" value="{{.Host}}"></label>
+                <label>Порт <input name="port" value="{{.Port}}"></label>
+                <label>Транспорт <input name="transport" value="{{.Transport}}"></label>
+                <label>Режим <input name="registration_mode" value="{{.RegistrationMode}}"></label>
+                <label>Логин <input name="username" value="{{.Username}}"></label>
+                <label>Пароль (новый) <input name="password" type="password" autocomplete="new-password"></label>
+                <label>DID <input name="did" value="{{.DID}}"></label>
+                <label>Номер телефона <input name="phone" value="{{.Phone}}"></label>
+                <label>Текст для звонка <textarea name="call_note" rows="2" placeholder="Звонок будет сброшен автоматически.">{{.CallNote}}</textarea></label>
+                <label>Outbound proxy <input name="outbound_proxy" value="{{.OutboundProxy}}"></label>
+                <label>Внешний IP <input name="external_ip" value="{{.ExternalIP}}"></label>
+                <label>Срок, сек <input name="expiry_sec" value="{{.ExpirySec}}"></label>
+                <label>Hangup <input name="hangup_mode" value="{{.HangupMode}}"></label>
+                <label>Allowed CIDR <input name="allowed_cidr" value="{{.AllowedCIDR}}"></label>
+                <label class="check"><input type="checkbox" name="enabled" {{if .Enabled}}checked{{end}}> <span>Включён</span></label>
+                <button class="btn primary small" type="submit">Сохранить</button>
+              </form>
+            </details>
+            {{if .Enabled}}<form method="post" action="/sip/test" class="inline">
+              <input type="hidden" name="csrf" value="{{$.CSRF}}">
+              <input type="hidden" name="id" value="{{.ID}}">
+              <button class="btn small" type="submit">Тест REGISTER</button>
+            </form>{{end}}
+            <form method="post" action="/sip/delete" class="inline" onsubmit="return confirm('Удалить транк?')">
+              <input type="hidden" name="csrf" value="{{$.CSRF}}">
+              <input type="hidden" name="id" value="{{.ID}}">
+              <button class="btn small danger" type="submit">Удалить</button>
+            </form>
+          </td>
+        </tr>
+      {{end}}
+      </tbody>
+    </table>
+    {{else}}<p class="muted">Транки не настроены. Авторизация звонком будет недоступна.</p>{{end}}
+    <a class="btn ghost small" href="/help?kind=sip">Справка по настройке</a>
+  </section>
+</main>
+{{template "foot" .}}
+{{end}}

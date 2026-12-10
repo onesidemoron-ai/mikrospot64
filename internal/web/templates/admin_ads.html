@@ -1,0 +1,108 @@
+{{define "page"}}{{template "head" .}}
+{{template "admin_header" .}}
+<main class="container wide">
+  {{template "flash" .}}
+  <h1>Реклама на портале</h1>
+  <p class="muted">Баннеры показываются на гостевом портале в слотах <code>portal_top</code> и <code>portal_bottom</code>. Публичный API: <code>/api/v1/ads/slot/{code}</code>. Показ можно ограничить датой окончания, интервалом времени и днями недели — например, меню завтраков только утром.</p>
+
+  <section class="card">
+    <h2>Добавить баннер</h2>
+    <form method="post" action="/ads/create" class="form grid-form">
+      <input type="hidden" name="csrf" value="{{.CSRF}}">
+      <label>Слот
+        <select name="slot_code" required>
+          {{range .Slots}}<option value="{{.Code}}">{{.Title}} ({{.Code}})</option>{{end}}
+        </select>
+      </label>
+      <label>Заголовок <input name="title" required></label>
+      <label>Вес <input name="weight" inputmode="numeric" value="100"></label>
+      <label>Дней показа <input name="valid_days" inputmode="numeric" placeholder="0 = бессрочно"></label>
+      <label>Показ с <input type="time" name="start_time"></label>
+      <label>Показ до <input type="time" name="end_time"></label>
+      <div class="wide">
+        <p class="muted">Дни показа. Если ничего не выбрано — каждый день.</p>
+        <label class="check"><input type="checkbox" name="days" value="0"> <span>Пн</span></label>
+        <label class="check"><input type="checkbox" name="days" value="1"> <span>Вт</span></label>
+        <label class="check"><input type="checkbox" name="days" value="2"> <span>Ср</span></label>
+        <label class="check"><input type="checkbox" name="days" value="3"> <span>Чт</span></label>
+        <label class="check"><input type="checkbox" name="days" value="4"> <span>Пт</span></label>
+        <label class="check"><input type="checkbox" name="days" value="5"> <span>Сб</span></label>
+        <label class="check"><input type="checkbox" name="days" value="6"> <span>Вс</span></label>
+      </div>
+      <label class="wide">Текст <input name="text"></label>
+      <label class="wide">URL изображения <input name="image_url" placeholder="https://..."></label>
+      <label class="wide">Ссылка <input name="target_url" placeholder="https://..."></label>
+      <label class="check"><input type="checkbox" name="enabled" checked> <span>Включён</span></label>
+      <div class="form-actions"><button class="btn primary" type="submit">Добавить</button></div>
+    </form>
+  </section>
+
+  <section class="card">
+    <h2>Баннеры</h2>
+    {{if .Ads}}
+    <table class="table">
+      <thead><tr><th>Слот</th><th>Заголовок</th><th>Текст</th><th>Вес</th><th>Расписание</th><th>Показ до</th><th>Статус</th><th></th></tr></thead>
+      <tbody>
+      {{range .Ads}}
+        <tr>
+          <td><code>{{.SlotCode}}</code></td>
+          <td>{{.Title}}{{if .ImageURL}}<br><a href="{{.ImageURL}}" target="_blank" rel="noopener">изображение</a>{{end}}</td>
+          <td>{{.Text}}</td>
+          <td>{{.Weight}}</td>
+          <td>{{if .StartTime}}{{.StartTime}}–{{.EndTime}}{{else}}весь день{{end}}<br><span class="muted">{{.DaysLabel}}</span></td>
+          <td>{{if .EndsAt}}{{ts .EndsAt}}{{else}}бессрочно{{end}}</td>
+          <td>{{if .Enabled}}<span class="pill ok">включён</span>{{else}}<span class="pill">выкл</span>{{end}}</td>
+          <td class="actions">
+            <details class="inline-edit"><summary class="btn small ghost">Изменить</summary>
+              {{$ad := .}}
+              <form method="post" action="/ads/save" class="form">
+                <input type="hidden" name="csrf" value="{{$.CSRF}}">
+                <input type="hidden" name="id" value="{{.ID}}">
+                <label>Слот
+                  <select name="slot_code">
+                    {{range $.Slots}}<option value="{{.Code}}" {{if eq .Code $ad.SlotCode}}selected{{end}}>{{.Title}} ({{.Code}})</option>{{end}}
+                  </select>
+                </label>
+                <label>Заголовок <input name="title" value="{{.Title}}" required></label>
+                <label>Текст <input name="text" value="{{.Text}}"></label>
+                <label>URL изображения <input name="image_url" value="{{.ImageURL}}" placeholder="https://..."></label>
+                <label>Ссылка <input name="target_url" value="{{.TargetURL}}" placeholder="https://..."></label>
+                <label>Вес <input name="weight" inputmode="numeric" value="{{.Weight}}"></label>
+                <label>Показывать до <input type="datetime-local" name="ends_at" value="{{dtinput .EndsAt}}"></label>
+                <label>Показ с <input type="time" name="start_time" value="{{.StartTime}}"></label>
+                <label>Показ до <input type="time" name="end_time" value="{{.EndTime}}"></label>
+                <div class="wide">
+                  <p class="muted">Дни показа. Если ничего не выбрано — каждый день.</p>
+                  <label class="check"><input type="checkbox" name="days" value="0" {{if $ad.HasDay 1}}checked{{end}}> <span>Пн</span></label>
+                  <label class="check"><input type="checkbox" name="days" value="1" {{if $ad.HasDay 2}}checked{{end}}> <span>Вт</span></label>
+                  <label class="check"><input type="checkbox" name="days" value="2" {{if $ad.HasDay 4}}checked{{end}}> <span>Ср</span></label>
+                  <label class="check"><input type="checkbox" name="days" value="3" {{if $ad.HasDay 8}}checked{{end}}> <span>Чт</span></label>
+                  <label class="check"><input type="checkbox" name="days" value="4" {{if $ad.HasDay 16}}checked{{end}}> <span>Пт</span></label>
+                  <label class="check"><input type="checkbox" name="days" value="5" {{if $ad.HasDay 32}}checked{{end}}> <span>Сб</span></label>
+                  <label class="check"><input type="checkbox" name="days" value="6" {{if $ad.HasDay 64}}checked{{end}}> <span>Вс</span></label>
+                </div>
+                <label class="check"><input type="checkbox" name="enabled" {{if .Enabled}}checked{{end}}> <span>Включён</span></label>
+                <button class="btn small primary" type="submit">Сохранить</button>
+              </form>
+            </details>
+            <form method="post" action="/ads/toggle" class="inline">
+              <input type="hidden" name="csrf" value="{{$.CSRF}}">
+              <input type="hidden" name="id" value="{{.ID}}">
+              <input type="hidden" name="enabled" value="{{if .Enabled}}0{{else}}1{{end}}">
+              <button class="btn small ghost" type="submit">{{if .Enabled}}Выключить{{else}}Включить{{end}}</button>
+            </form>
+            <form method="post" action="/ads/delete" class="inline" onsubmit="return confirm('Удалить баннер?')">
+              <input type="hidden" name="csrf" value="{{$.CSRF}}">
+              <input type="hidden" name="id" value="{{.ID}}">
+              <button class="btn small danger" type="submit">Удалить</button>
+            </form>
+          </td>
+        </tr>
+      {{end}}
+      </tbody>
+    </table>
+    {{else}}<p class="muted">Баннеров пока нет.</p>{{end}}
+  </section>
+</main>
+{{template "foot" .}}
+{{end}}

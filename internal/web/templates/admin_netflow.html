@@ -1,0 +1,147 @@
+{{define "page"}}{{template "head" .}}
+{{template "admin_header" .}}
+<main class="container wide">
+  {{template "flash" .}}
+  <h1>NetFlow</h1>
+
+  {{if .Disabled}}
+  <section class="card">
+    <h2>NetFlow хранится только в ClickHouse</h2>
+    <p>В контейнере NetFlow не сохраняется. Записи собираются в память и сразу отправляются в ClickHouse. Если ClickHouse не настроен, сбор не запускается.</p>
+    <p>Включите в окружении контейнера:</p>
+    <pre><code>NETFLOW_ENABLED=true
+NETFLOW_LISTEN=:2055
+NETFLOW_ALLOWED_SOURCES=172.16.40.1/32
+NETFLOW_EXPORT_URL=http://IP-CLICKHOUSE:8123
+NETFLOW_EXPORT_TABLE=hotspot.netflow
+NETFLOW_EXPORT_USER=hotspot
+NETFLOW_EXPORT_PASSWORD=пароль</code></pre>
+    <p>Затем добавьте на MikroTik:</p>
+    <pre><code>/ip traffic-flow set enabled=yes interfaces=all
+/ip traffic-flow target add dst-address=172.16.40.3 port=2055 version=9</code></pre>
+    <p><a class="btn ghost small" href="/help?kind=clickhouse">Установка ClickHouse и таблицы</a></p>
+  </section>
+  {{else}}
+  <section class="card">
+    <h2>Фильтры</h2>
+    <form method="get" action="/netflow" class="form grid-form">
+      <label>С <input id="nf-from" type="datetime-local" name="from" value="{{.From}}"></label>
+      <label>По <input id="nf-to" type="datetime-local" name="to" value="{{.To}}"></label>
+      <label>Пользователь, телефон или ID <input id="nf-user" name="user" value="{{.Filter.Query}}" placeholder="+7…, g_…, ID"></label>
+      <label>MAC <input id="nf-mac" name="mac" value="{{.Filter.MAC}}" placeholder="F8:AB:82:70:F0:DB"></label>
+      <label>Источник, IP <input id="nf-src" name="src" value="{{.Filter.Src}}" placeholder="172.16.41."></label>
+      <label>Назначение, IP <input id="nf-dst" name="dst" value="{{.Filter.Dst}}" placeholder="8.8.8.8"></label>
+      <label>Порт <input id="nf-port" name="port" inputmode="numeric" value="{{if .Filter.Port}}{{.Filter.Port}}{{end}}"></label>
+      <label>Протокол <input id="nf-protocol" name="protocol" inputmode="numeric" value="{{if .Filter.Protocol}}{{.Filter.Protocol}}{{end}}" placeholder="6 = TCP, 17 = UDP"></label>
+      <label>Мин. объём, МБ <input id="nf-min" name="min_mb" inputmode="decimal" value="{{if .MinMB}}{{.MinMB}}{{end}}"></label>
+      <div class="form-actions">
+        <button class="btn primary" type="submit">Показать</button>
+        <a class="btn ghost" href="/netflow">Сбросить</a>
+        <a class="btn" href="{{.Export}}">Выгрузить CSV</a>
+      </div>
+    </form>
+  </section>
+
+  <div class="stat-grid">
+    <div class="stat"><span class="stat-val">{{.Stats.Records}}</span><span class="stat-label">Записей</span></div>
+    <div class="stat"><span class="stat-val">{{.Stats.Bytes | bytes}}</span><span class="stat-label">Объём</span></div>
+    <div class="stat"><span class="stat-val">{{.Stats.Packets | si}}</span><span class="stat-label">Пакетов</span></div>
+    <div class="stat"><span class="stat-val">{{.Stats.UniqueUsers}}</span><span class="stat-label">Пользователей</span></div>
+    <div class="stat"><span class="stat-val">{{.Stats.UniqueSrc}}</span><span class="stat-label">IP-источников</span></div>
+  </div>
+
+  <div class="grid two">
+    <section class="card">
+      <h2>Топ пользователей</h2>
+      {{if .Stats.TopUsers}}
+      <table class="table compact">
+        <thead><tr><th>Источник / логин</th><th>Объём</th><th>Записей</th></tr></thead>
+        <tbody>{{range .Stats.TopUsers}}<tr>
+          <td>
+            <a class="link" href="{{index $.SrcURLs .Src}}" data-nf="src" data-value="{{.Src}}" title="Фильтровать по источнику"><code>{{.Src}}</code></a>
+            {{if .User}} / <a href="/users?q={{.User}}">{{.User}}</a>{{end}}
+          </td>
+          <td>{{.Bytes | bytes}}</td><td>{{.Count | si}}</td>
+        </tr>{{end}}</tbody>
+      </table>
+      {{else}}<p class="muted">Нет данных.</p>{{end}}
+    </section>
+
+    <section class="card">
+      <h2>Топ назначений</h2>
+      {{if .Stats.TopDest}}
+      <table class="table compact">
+        <thead><tr><th>Адрес</th><th>Объём</th><th>Записей</th></tr></thead>
+        <tbody>{{range .Stats.TopDest}}<tr><td><a class="link" href="{{index $.DestURLs .Name}}" data-nf="dst" data-value="{{.Name}}" title="Фильтровать по назначению">{{.Name}}</a></td><td>{{.Bytes | bytes}}</td><td>{{.Count | si}}</td></tr>{{end}}</tbody>
+      </table>
+      {{else}}<p class="muted">Нет данных.</p>{{end}}
+    </section>
+
+    <section class="card">
+      <h2>Порты и протоколы</h2>
+      {{if .Stats.TopPorts}}
+      <table class="table compact">
+        <thead><tr><th>Порт назначения</th><th>Объём</th></tr></thead>
+        <tbody>{{range .Stats.TopPorts}}<tr><td>{{.Name}}</td><td>{{.Bytes | bytes}}</td></tr>{{end}}</tbody>
+      </table>
+      {{else}}<p class="muted">Нет данных по портам.</p>{{end}}
+      {{if .Stats.Protocols}}
+      <table class="table compact" style="margin-top:12px">
+        <thead><tr><th>Протокол</th><th>Объём</th></tr></thead>
+        <tbody>{{range .Stats.Protocols}}<tr><td>{{protoText .Name}}</td><td>{{.Bytes | bytes}}</td></tr>{{end}}</tbody>
+      </table>
+      {{end}}
+    </section>
+  </div>
+
+  <section class="card">
+    <h2>Записи <span class="muted small-text">({{.Total}})</span></h2>
+    <p class="muted small-text">Нажмите на IP в таблице или в топе, чтобы подставить его в фильтр и сразу применить.</p>
+    {{if .Entries}}
+    <table class="table compact">
+      <thead><tr><th>Время</th><th>Пользователь</th><th>Источник</th><th>Назначение</th><th>Прото</th><th>Объём</th><th>Пакетов</th><th>Интерфейсы</th><th>Exporter</th></tr></thead>
+      <tbody>
+      {{range .Entries}}
+        <tr>
+          <td class="nowrap">{{ts .ReceivedAt}}</td>
+          <td>
+            {{if .Username}}<a href="/users?q={{.Username}}">{{.Username}}</a>{{else}}<span class="muted">без сессии</span>{{end}}
+            {{if .MAC}}<br><span class="muted small-text">{{.MAC}}</span>{{end}}
+            {{if .Phone}}<br><span class="muted small-text">{{.Phone}}</span>{{end}}
+          </td>
+          <td><a class="link" href="{{.SrcURL}}" data-nf="src" data-value="{{.SrcAddr}}" title="Фильтровать по источнику"><code>{{.SrcAddr}}</code>{{if .SrcPort}}:{{.SrcPort}}{{end}}</a></td>
+          <td><a class="link" href="{{.DstURL}}" data-nf="dst" data-value="{{.DstAddr}}" title="Фильтровать по назначению"><code>{{.DstAddr}}</code>{{if .DstPort}}:{{.DstPort}}{{end}}</a></td>
+          <td>{{protoName .Protocol}}</td>
+          <td class="nowrap">{{.Octets | bytes}}</td>
+          <td>{{.Packets | si}}</td>
+          <td>{{.InputIf}} → {{.OutputIf}}</td>
+          <td>{{.Exporter}}</td>
+        </tr>
+      {{end}}
+      </tbody>
+    </table>
+    <p class="muted">Страница {{.PageNo}} из {{.Pages}}.</p>
+    <p>
+      {{if .PrevURL}}<a class="btn ghost small" href="{{.PrevURL}}">← Назад</a>{{end}}
+      {{if .NextURL}}<a class="btn ghost small" href="{{.NextURL}}">Вперёд →</a>{{end}}
+    </p>
+    {{else}}<p class="muted">Записей за выбранный период нет.</p>{{end}}
+  </section>
+  <script>
+  (function () {
+    var form = document.querySelector('form[action="/netflow"]');
+    Array.prototype.forEach.call(document.querySelectorAll('[data-nf]'), function (el) {
+      el.addEventListener('click', function (ev) {
+        var input = document.getElementById('nf-' + el.getAttribute('data-nf'));
+        if (!input || !form) return;
+        ev.preventDefault();
+        input.value = el.getAttribute('data-value');
+        form.submit();
+      });
+    });
+  })();
+  </script>
+  {{end}}
+</main>
+{{template "foot" .}}
+{{end}}

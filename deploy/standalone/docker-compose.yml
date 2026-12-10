@@ -1,0 +1,39 @@
+services:
+  hotspot-auth:
+    build:
+      context: ../..
+      dockerfile: deploy/standalone/Dockerfile
+      platforms:
+        - ${TARGET_PLATFORM:-linux/amd64}
+      args:
+        VERSION: ${VERSION:-standalone-dev}
+    image: hotspot-auth:${TARGET_TAG:-standalone-amd64}
+    platform: ${TARGET_PLATFORM:-linux/amd64}
+    container_name: hotspot-auth
+    restart: unless-stopped
+    env_file: .env
+    ports:
+      - "8080:8080"           # guest portal and public API
+      - "8081:8081"           # admin UI (LAN/localhost)
+      - "8443:8443"           # guest portal HTTPS
+      - "8444:8444"           # admin UI HTTPS
+      - "1812:1812/udp"       # RADIUS auth
+      - "1813:1813/udp"       # RADIUS accounting
+      - "3799:3799/udp"       # RADIUS CoA / Disconnect
+      - "5060:5060/udp"       # SIP incoming calls
+      - "5060:5060/tcp"       # SIP over TCP
+      - "5061:5061/tcp"       # reserved for SIP TLS
+      - "2055:2055/udp"       # NetFlow-lite (optional)
+      - "127.0.0.1:9090:9090" # Prometheus metrics
+    volumes:
+      - ./data:/data
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "/hotspotd", "healthcheck"]
+      interval: 30s
+      timeout: 3s
+      retries: 3

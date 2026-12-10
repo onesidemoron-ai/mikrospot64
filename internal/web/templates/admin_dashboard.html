@@ -1,0 +1,142 @@
+{{define "page"}}{{template "head" .}}
+{{template "admin_header" .}}
+<main class="container wide">
+  {{template "flash" .}}
+  <h1>Обзор</h1>
+  {{if not .SetupDone}}<div class="notice">Установка не завершена. <a href="/setup">Открыть мастер настройки</a>.</div>{{end}}
+  {{if .AuthBacklog.Overdue}}<div class="notice">ClickHouse: {{.AuthBacklog.TotalPending}} записей логов не отправлены более {{.AuthBacklog.Hours}} ч. Они сохраняются локально до восстановления ClickHouse. <a href="/clickhouse">Подробнее</a></div>{{end}}
+
+  <div class="stat-grid">
+    <div class="stat"><span class="stat-val">{{.Stats.ActiveSessions}}</span><span class="stat-label">Активные сессии</span></div>
+    <div class="stat"><span class="stat-val">{{.Stats.Users}}</span><span class="stat-label">Пользователи</span></div>
+    <div class="stat"><span class="stat-val">{{.Stats.Vouchers}}</span><span class="stat-label">Ваучеры</span></div>
+    <div class="stat"><span class="stat-val">{{.Stats.Coupons}}</span><span class="stat-label">Купоны</span></div>
+    <div class="stat"><span class="stat-val">{{.Stats.TrafficToday | bytes}}</span><span class="stat-label">Трафик за сегодня</span></div>
+    {{if .SMSEnabled}}<div class="stat"><span class="stat-val">{{.Stats.SMSToday}}</span><span class="stat-label">SMS за сегодня</span></div>{{end}}
+    <div class="stat"><span class="stat-val">{{.PendingCount}}</span><span class="stat-label"><a href="/pending">Ожидают авторизации</a></span></div>
+  </div>
+
+  <section class="card">
+    <h2>Подключения и авторизации за 7 дней</h2>
+    <div class="grid two">
+      <div>
+        <h3>Подключения</h3>
+        <div class="chart">
+          {{range .SessionBars}}<div class="bar"><b>{{.Count}}</b><i style="height:{{.Pct}}%"></i><span>{{.Label}}</span></div>{{end}}
+        </div>
+      </div>
+      <div>
+        <h3>Авторизации</h3>
+        <div class="chart">
+          {{range .GrantBars}}<div class="bar"><b>{{.Count}}</b><i style="height:{{.Pct}}%"></i><span>{{.Label}}</span></div>{{end}}
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>MAC-адреса и реклама</h2>
+    <div class="grid two">
+      <div>
+        <h3>MAC-адреса</h3>
+        <div class="kv">
+          <div><span>Настоящие</span><b>{{.MACReal}}</b></div>
+          <div><span>Случайные</span><b>{{.MACRandom}}</b></div>
+          <div><span>Всего</span><b>{{.MACTotal}}</b></div>
+        </div>
+        <div class="mac-bar"><i style="width:{{.MACRealPct}}%"></i><i class="random" style="width:{{.MACRandomPct}}%"></i></div>
+      </div>
+      <div>
+        <h3>Реклама</h3>
+        <div class="kv">
+          <div><span>Просмотры</span><b>{{.AdViews}}</b></div>
+          <div><span>Клики</span><b>{{.AdClicks}}</b></div>
+          <div><span>CTR</span><b>{{.AdCTR}}%</b></div>
+        </div>
+        {{if .Ads}}
+        <table class="table compact">
+          <thead><tr><th>Реклама</th><th>Слот</th><th>Просмотры</th><th>Клики</th></tr></thead>
+          <tbody>{{range .Ads}}<tr><td>{{.Title}}</td><td>{{.SlotCode}}</td><td>{{.Views}}</td><td>{{.Clicks}}</td></tr>{{end}}</tbody>
+        </table>
+        {{end}}
+      </div>
+    </div>
+  </section>
+
+  <div class="grid two">
+    <section class="card">
+      <h2>Активные сессии</h2>
+      {{if .Sessions}}
+      <table class="table">
+        <thead><tr><th>Пользователь</th><th>IP</th><th>Время</th><th>Трафик</th></tr></thead>
+        <tbody>
+        {{range .Sessions}}
+          <tr>
+            <td>{{.Username}}</td>
+            <td>{{.IP}}</td>
+            <td>{{.SessionTime | duration}}</td>
+            <td>{{.OutputOctets | bytes}}</td>
+          </tr>
+        {{end}}
+        </tbody>
+      </table>
+      {{else}}<p class="muted">Нет активных сессий.</p>{{end}}
+      <a class="btn ghost small" href="/sessions">Все сессии</a>
+    </section>
+
+    <section class="card">
+      <h2>Воронка авторизации за сегодня</h2>
+      <div class="kv">
+        <div><span>Звонки начаты</span><b>{{.Funnel.CallStarted}}</b></div>
+        <div><span>Звонки подтверждены</span><b>{{.Funnel.CallVerified}}</b></div>
+        {{if .SMSEnabled}}<div><span>SMS отправлены</span><b>{{.Funnel.SMSStarted}}</b></div>
+        <div><span>SMS подтверждены</span><b>{{.Funnel.SMSVerified}}</b></div>{{end}}
+        <div><span>Выдано доступов</span><b>{{.Funnel.Grants}}</b></div>
+      </div>
+      {{if .SMSEnabled}}<h2>SMS за сегодня</h2>
+      <div class="kv">
+        <div><span>Всего</span><b>{{.SMSToday.Total}}</b></div>
+        <div><span>Доставлено</span><b>{{.SMSToday.Delivered}}</b></div>
+        <div><span>Ошибки</span><b>{{.SMSToday.Failed}}</b></div>
+      </div>{{end}}
+    </section>
+
+    <section class="card">
+      <h2>Каналы авторизации</h2>
+      <div class="kv">
+        {{if .SIPAccess}}<div><span>Звонок (SIP)</span><b>{{if .SIPEnabled}}включён{{else}}выключен{{end}}</b></div>{{end}}
+        <div><span>RADIUS auth</span><b>{{.RadiusAuth}}</b></div>
+        <div><span>RADIUS accounting</span><b>{{.RadiusAcct}}</b></div>
+        <div><span>HTTP</span><b>{{.HTTPAddr}}</b></div>
+        <div><span>NetFlow</span><b>{{if .Netflow}}включён{{else}}выключен{{end}}</b></div>
+        <div><span>Портал</span><b>{{.PortalURL}}</b></div>
+      </div>
+      {{if .SIPAccess}}
+      {{if .SIPStatus}}
+      <h2>SIP-транки</h2>
+      <div class="kv">
+        {{range $id, $st := .SIPStatus}}
+        <div><span>{{$id}}</span><b>{{if $st.Registered}}зарегистрирован{{else}}{{if $st.LastError}}{{$st.LastError}}{{else}}нет регистрации{{end}}{{end}}</b></div>
+        {{end}}
+      </div>
+      {{end}}
+      {{end}}
+    </section>
+
+    <section class="card">
+      <h2>Журнал действий</h2>
+      {{if .Audit}}
+      <table class="table compact">
+        <tbody>
+        {{range .Audit}}
+          <tr><td class="muted">{{ts .TS}}</td><td>{{.Actor}}</td><td>{{.Action}}</td></tr>
+        {{end}}
+        </tbody>
+      </table>
+      {{else}}<p class="muted">Пока пусто.</p>{{end}}
+      <a class="btn ghost small" href="/reports">Отчёты</a>
+    </section>
+  </div>
+</main>
+{{template "foot" .}}
+{{end}}

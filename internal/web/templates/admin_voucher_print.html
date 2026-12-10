@@ -1,0 +1,117 @@
+{{define "page"}}{{template "head" .}}
+{{template "admin_header" .}}
+<main class="container wide">
+  <div class="print-toolbar">
+    <h1>Печать ваучеров</h1>
+    <p class="muted">A4, две карточки A5 на лист. Проверьте поля гостя и QR-коды перед печатью.</p>
+    <p>
+      <button class="btn primary" type="button" onclick="window.print()">Печать</button>
+      <a class="btn ghost" href="/vouchers">К ваучерам</a>
+    </p>
+  </div>
+
+  <div class="print-sheet">
+    {{range .Cards}}
+    <article class="a5-card{{if .AdminCopy}} admin-copy{{end}}">
+      <div class="guest">
+        <div class="card-head">
+          <span class="card-brand">{{$.BrandName}}</span>
+          <span class="card-plan">{{.PlanName}}{{if .PlanLimits}} · {{.PlanLimits}}{{end}}</span>
+        </div>
+        <h2>{{if .AdminCopy}}Экземпляр администратора{{else}}Карточка гостя{{end}}</h2>
+        <div class="rows">
+          <div><span>ФИО</span><b>{{if .GuestName}}{{.GuestName}}{{else}}—{{end}}</b></div>
+          <div><span>Комната</span><b>{{if .Room}}{{.Room}}{{else}}—{{end}}</b></div>
+          <div><span>Паспорт</span><b>{{if .Passport}}{{.Passport}}{{else}}—{{end}}</b></div>
+          <div><span>Телефон</span><b>{{if .Phone}}{{.Phone}}{{else}}—{{end}}</b></div>
+          <div><span>Доп. информация</span><b>{{if .Extra}}{{.Extra}}{{else}}—{{end}}</b></div>
+          <div><span>Выдан</span><b>{{if .IssuedAt}}{{ts .IssuedAt}}{{else}}—{{end}}</b></div>
+          <div><span>Срок действия</span><b>{{if .ExpiresAt}}{{ts .ExpiresAt}}{{if gt .ExpiresDays 0}} ({{.ExpiresDays}} дн.){{end}}{{else}}бессрочно{{end}}</b></div>
+        </div>
+        <div class="credentials">
+          <div><span>Логин</span><code>{{.Login}}</code></div>
+          <div><span>Пароль</span><code>{{if .Password}}{{.Password}}{{else}}не сохранён{{end}}</code></div>
+        </div>
+        <p class="card-note">Ваучер действует по тарифу «{{.PlanName}}». Для входа подключитесь к Wi-Fi и откройте портал.</p>
+      </div>
+
+      {{if not .AdminCopy}}
+      <div class="connect">
+        <div class="step-block">
+          <p class="step-title"><b>1. Подключитесь к Wi-Fi</b> через QR-код или {{if .WiFiSSID}}выберите сеть <b>{{.WiFiSSID}}</b>{{if .WiFiPassword}} и введите пароль <b>{{.WiFiPassword}}</b>{{else}} — пароль не требуется{{end}}{{else}}выберите вашу сеть Wi-Fi и введите пароль{{end}}.</p>
+          <div class="qr-block">
+            {{if .WiFiQR}}
+            <img src="{{safeURL .WiFiQR}}" alt="QR для подключения к Wi-Fi">
+            <p>Наведите камеру телефона, чтобы подключиться к сети.</p>
+            {{else}}
+            <div class="qr-missing">Имя и пароль Wi-Fi не заданы в настройках.</div>
+            {{end}}
+          </div>
+        </div>
+        <div class="step-block">
+          <p class="step-title"><b>2. Активируйте ваучер</b> вручную или через сканирование QR-кода.</p>
+          <div class="qr-block">
+            {{if .VoucherQR}}
+            <img src="{{safeURL .VoucherQR}}" alt="QR для входа по ваучеру">
+            <p>Наведите камеру для входа или введите логин и пароль вручную.</p>
+            {{if .PortalURL}}<p class="portal-url">{{.PortalURL}}</p>{{end}}
+            {{else}}
+            <div class="qr-missing">QR для входа недоступен: пароль ваучера не сохранён.</div>
+            {{end}}
+          </div>
+        </div>
+      </div>
+      {{end}}
+    </article>
+    {{end}}
+  </div>
+</main>
+<style>
+  .print-toolbar { background: #fff; border: 1px solid #dbe3ec; border-radius: 14px; padding: 18px 22px; margin-bottom: 18px; }
+  .print-toolbar h1 { margin: 0 0 4px; }
+  .print-sheet { display: grid; grid-template-columns: 1fr; gap: 18px; }
+  .a5-card {
+    width: 210mm; min-height: 148mm; box-sizing: border-box; padding: 7mm 9mm;
+    background: #fff; color: #111; border: 1px solid #dbe3ec; border-radius: 10px;
+    display: grid; grid-template-columns: 1.05fr .95fr; gap: 7mm;
+    font-size: 10.5pt; line-height: 1.35;
+  }
+  .a5-card.admin-copy .card-note { display: none; }
+  .card-head { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; border-bottom: 1px solid #dbe3ec; padding-bottom: 2mm; }
+  .card-brand { font-weight: 800; font-size: 13pt; }
+  .card-plan { font-size: 9pt; color: #555; max-width: 100mm; text-align: right; line-height: 1.25; }
+  .guest h2 { font-size: 15pt; margin: 3mm 0 2mm; letter-spacing: -.02em; }
+  .rows > div, .credentials > div { display: grid; grid-template-columns: 34mm 1fr; gap: 3mm; padding: 1.3mm 0; border-bottom: 1px dotted #dbe3ec; }
+  .rows span, .credentials span { color: #666; font-size: 9pt; }
+  .rows b { font-weight: 600; overflow-wrap: anywhere; }
+  .credentials { margin-top: 3mm; background: #f3f6fb; border-radius: 8px; padding: 2mm 3mm; }
+  .credentials code { font-size: 13pt; font-weight: 800; letter-spacing: .04em; }
+  .card-note { margin-top: 2mm; font-size: 8.5pt; color: #666; }
+  .connect { display: flex; flex-direction: column; gap: 3mm; }
+  .step-block { display: flex; flex-direction: column; gap: 1mm; }
+  .step-title { margin: 0; font-size: 8pt; color: #555; }
+  .qr-block { text-align: center; }
+  .qr-block img { width: 34mm; height: 34mm; display: block; margin: 0 auto 1mm; image-rendering: pixelated; }
+  .qr-block h3 { margin: 0; font-size: 10pt; }
+  .qr-block p { margin: 1mm 0 0; font-size: 8pt; color: #555; }
+  .qr-block .portal-url { font-size: 7pt; overflow-wrap: anywhere; }
+  .qr-missing { font-size: 8.5pt; color: #8a5b00; background: #fff7e6; border-radius: 8px; padding: 3mm; }
+  @media screen and (max-width: 900px) {
+    .a5-card { width: 100%; min-height: 0; grid-template-columns: 1fr; font-size: 10pt; }
+    .connect { flex-direction: row; flex-wrap: wrap; }
+    .qr-block { flex: 1 1 140px; }
+  }
+  @media print {
+    @page { size: A4; margin: 0; }
+    body { background: #fff !important; }
+    .adminbar, .print-toolbar, .footer, .flash { display: none !important; }
+    .container { padding: 0 !important; max-width: none !important; }
+    main { margin: 0 !important; }
+    .print-sheet { display: block; margin: 0; }
+    .a5-card { width: 210mm; height: 147mm; min-height: 147mm; border: 1px dashed #bbb; border-radius: 0; page-break-inside: avoid; break-inside: avoid; }
+    .a5-card:nth-child(2n) { page-break-after: always; break-after: page; }
+    .a5-card:nth-child(2n+1) { page-break-before: auto; }
+  }
+</style>
+{{template "foot" .}}
+{{end}}

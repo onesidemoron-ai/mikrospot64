@@ -1,0 +1,200 @@
+{{define "page"}}{{template "head" .}}
+{{template "admin_header" .}}
+<main class="container">
+  {{template "flash" .}}
+  <h1>Настройки</h1>
+
+  <section class="card">
+    <h2>Портал и авторизация</h2>
+    <form method="post" action="/settings" class="form grid-form">
+      <input type="hidden" name="csrf" value="{{.CSRF}}">
+      <label>Название сети <input name="site_name" value="{{index .Settings "site_name"}}"></label>
+      <label>Название в шапке <input name="brand_name" value="{{index .Settings "brand_name"}}" placeholder="MikroSpot64"></label>
+      <label>Значок в шапке <input name="brand_icon" value="{{index .Settings "brand_icon"}}" placeholder="M" maxlength="4"></label>
+      <label>Часовой пояс
+        <select name="timezone">
+          {{$tz := index .Settings "timezone"}}
+          {{range .Timezones}}<option value="{{.Value}}" {{if eq .Value $tz}}selected{{end}}>{{.Label}}</option>{{end}}
+        </select>
+      </label>
+      <label>Срок авторизации на портале, дней <input name="portal_session_days" inputmode="numeric" value="{{index .Settings "portal_session_days"}}" placeholder="14"></label>
+      <label class="check wide"><input type="checkbox" name="portal_session_sliding" {{if ne (index .Settings "portal_session_sliding") "false"}}checked{{end}}> <span>Продлевать срок при открытии портала</span></label>
+      <p class="muted wide">{{if ne (index .Settings "portal_session_sliding") "false"}}Срок считается от последней авторизации и продлевается при каждом открытии портала. Чтобы срок считался от последней авторизации и не продлевался, снимите галочку.{{else}}Срок считается от последней авторизации по номеру, купону или ваучеру. Открытие портала и проверка статуса его не продлевают.{{end}}</p>
+      <label>Хранение логов, дней <input name="log_retention_days" inputmode="numeric" value="{{index .Settings "log_retention_days"}}" placeholder="365"></label>
+      <label>Таймаут простоя сессии, минут <input name="idle_timeout_minutes" inputmode="numeric" value="{{index .Settings "idle_timeout_minutes"}}" placeholder="60"></label>
+      <p class="muted wide">0 — не отключать сессию по простою на стороне RADIUS. По умолчанию 60 минут. Значение не должно быть больше idle-timeout в профиле пользователя MikroTik: иначе RouterOS отключит сессию раньше. В тарифе можно переопределить. Чтобы таймаут работал только из приложения, установите в профиле MikroTik <code>idle-timeout=0</code>.</p>
+      <label>Порог трафика для простоя, КБ <input name="idle_traffic_threshold_kb" inputmode="numeric" value="{{index .Settings "idle_traffic_threshold_kb"}}" placeholder="4"></label>
+      <p class="muted wide">Изменение счётчиков меньше порога не продлевает сессию. 0 — учитывать любой трафик. По умолчанию 4 КБ: фоновые пакеты не будут удерживать сессию.</p>
+      <label>Idle-timeout в MikroTik, мин <input name="hotspot_idle_timeout_minutes" inputmode="numeric" value="{{index .Settings "hotspot_idle_timeout_minutes"}}" placeholder="0 = не отключать"></label>
+      <label>DHCP lease, мин <input name="dhcp_lease_minutes" inputmode="numeric" value="{{index .Settings "dhcp_lease_minutes"}}" placeholder="480"></label>
+      <label>RADIUS interim, сек <input name="radius_interim_seconds" inputmode="numeric" value="{{index .Settings "radius_interim_seconds"}}" placeholder="10"></label>
+      <p class="muted wide">Выберите один таймаут простоя: либо в MikroTik, либо в MikroSpot64. DHCP lease должен быть больше таймаута простоя и интервала RADIUS accounting. Рекомендуется: DHCP lease 480 мин, RouterOS idle-timeout 0, RADIUS interim 10 сек. Если idle-timeout в MikroTik не 0, укажите его выше — иначе прогноз «До вылета» будет неверным.</p>
+      {{if .TimeoutWarnings}}<div class="notice wide"><b>Проверьте таймауты:</b><ul class="steps">{{range .TimeoutWarnings}}<li>{{.}}</li>{{end}}</ul></div>{{end}}
+      <label class="wide">Публичный URL портала <input name="portal_base_url" value="{{index .Settings "portal_base_url"}}"></label>
+      <label>Wi-Fi сеть для памятки <input name="wifi_ssid" value="{{index .Settings "wifi_ssid"}}" placeholder="Hotel WiFi"></label>
+      <label>Пароль Wi-Fi для памятки <input name="wifi_password" value="{{index .Settings "wifi_password"}}" placeholder="необязательно"></label>
+      <p class="muted wide">Эти данные попадают в QR-код и инструкцию на печатной карточке ваучера.</p>
+      <label class="wide">URL страницы входа HotSpot <input name="hotspot_login_url" value="{{index .Settings "hotspot_login_url"}}" placeholder="http://172.16.41.1/login"></label>
+      <p class="muted wide">Нужен для входа с прямого захода на портал. Если не заполнен, используется адрес, переданный страницей HotSpot.</p>
+      <label class="wide">Сайт после успешной авторизации <input name="redirect_url" value="{{index .Settings "redirect_url"}}" placeholder="https://example.ru (необязательно)"></label>
+      <label>Номер для звонков <input name="sip_number" value="{{index .Settings "sip_number"}}" placeholder="+7 (499) 113-35-58"></label>
+      <p class="muted wide">Если поле не заполнено, номер берётся из настроек SIP-транков. При нескольких активных транках выбирается случайный номер.</p>
+      <label class="wide">Новый RADIUS-секрет
+        <input name="radius_secret" type="password" autocomplete="new-password" placeholder="оставьте пустым, чтобы не менять">
+      </label>
+      <p class="muted wide">Текущий секрет: {{if index .Settings "radius_secret"}}задан{{else}}не задан{{end}}. После сохранения перезапустите контейнер и укажите тот же секрет в MikroTik <code>/radius</code>.</p>
+      <label>Основной способ
+        <select name="auth_primary">
+          <option value="call" {{if eq (index .Settings "auth_primary") "call"}}selected{{end}}>звонок</option>
+          {{if .SMSEnabled}}<option value="sms" {{if eq (index .Settings "auth_primary") "sms"}}selected{{end}}>SMS</option>{{end}}
+          <option value="none" {{if eq (index .Settings "auth_primary") "none"}}selected{{end}}>выключено</option>
+        </select>
+      </label>
+      <label>Резервный способ
+        <select name="auth_fallback">
+          {{if .SMSEnabled}}<option value="sms" {{if eq (index .Settings "auth_fallback") "sms"}}selected{{end}}>SMS</option>{{end}}
+          <option value="call" {{if eq (index .Settings "auth_fallback") "call"}}selected{{end}}>звонок</option>
+          <option value="none" {{if eq (index .Settings "auth_fallback") "none"}}selected{{end}}>выключено</option>
+        </select>
+      </label>
+      <label class="check wide"><input type="checkbox" name="sms_enabled" {{if .SMSEnabled}}checked{{end}}> <span>Включить SMS-шлюз</span></label>
+      {{if .SMSEnabled}}<p class="muted wide">Пока SMS-шлюз выключен, способ авторизации по SMS скрыт на портале и в админке.</p>{{end}}
+      <label class="wide">{{if .SMSEnabled}}Тариф по умолчанию для SMS и звонка{{else}}Тариф по умолчанию для звонка{{end}}
+        <select name="default_plan">
+          <option value="">бесплатный тариф (автоматически)</option>
+          {{$current := index .Settings "default_plan"}}
+          {{range .Plans}}<option value="{{.ID}}" {{if eq .ID $current}}selected{{end}}>{{.Name}}</option>{{end}}
+        </select>
+      </label>
+      {{if .SMSEnabled}}<p class="muted wide">Этот тариф выдаётся после успешной SMS/звонковой авторизации, если администратор не выбрал другой тариф вручную.</p>{{else}}<p class="muted wide">Этот тариф выдаётся после успешной авторизации по звонку, если администратор не выбрал другой тариф вручную.</p>{{end}}
+      <label class="check wide"><input type="checkbox" name="block_random_mac" {{if ne (index .Settings "block_random_mac") "false"}}checked{{end}}> <span>Не пускать пользователей со случайным (приватным) MAC-адресом</span></label>
+      {{if .SMSEnabled}}<label class="wide">Шаблон SMS-кода <input name="sms_template" value="{{index .Settings "sms_template_otp"}}" placeholder="Код доступа: {{"{{code}}"}}. Действует {{"{{ttl}}"}} мин."></label>{{end}}
+      <div class="form-actions"><button class="btn primary" type="submit">Сохранить</button></div>
+    </form>
+  </section>
+
+  <section class="card" id="clickhouse">
+    <h2>ClickHouse: хранение логов авторизаций</h2>
+    <p class="muted">События авторизации и завершённые сессии выгружаются в ClickHouse автоматически. Срок хранения задаётся здесь, в контейнере, и применяется как TTL к таблицам ClickHouse.</p>
+    <form method="post" action="/settings/clickhouse" class="form grid-form">
+      <input type="hidden" name="csrf" value="{{.CSRF}}">
+      <label>Объём хранения, дней
+        <input name="clickhouse_log_retention_days" inputmode="numeric" value="{{index .Settings "clickhouse_log_retention_days"}}" placeholder="365">
+      </label>
+      <p class="muted wide">Допустимо от 1 до 3650 дней. После сохранения TTL применяется к таблицам авторизаций и сессий. Уже удалённые ClickHouse записи не восстанавливаются.</p>
+      <div class="form-actions"><button class="btn primary" type="submit">Сохранить и применить TTL</button></div>
+    </form>
+    {{if .Config.AuthExportURL}}
+    <p>Выгрузка включена: <code>{{.Config.AuthExportTable}}</code> и <code>{{.Config.SessionExportTable}}</code>.</p>
+    <form method="post" action="/clickhouse/flush" class="inline">
+      <input type="hidden" name="csrf" value="{{.CSRF}}">
+      <button class="btn small" type="submit">Выгрузить логи сейчас</button>
+    </form>
+    <p><a class="btn ghost small" href="/clickhouse">Открыть ClickHouse</a></p>
+    {{else}}
+    <p class="notice">ClickHouse не настроен. Укажите <code>AUTH_EXPORT_URL</code> или <code>NETFLOW_EXPORT_URL</code> в окружении контейнера.</p>
+    <pre><code>AUTH_EXPORT_URL=http://192.168.88.10:8123
+AUTH_EXPORT_TABLE=hotspot.auth_events
+SESSION_EXPORT_TABLE=hotspot.session_logs
+AUTH_EXPORT_USER=hotspot
+AUTH_EXPORT_PASSWORD=пароль</code></pre>
+    <p><a class="btn ghost small" href="/help?kind=clickhouse">Установка ClickHouse и DDL</a></p>
+    {{end}}
+  </section>
+
+  <section class="card">
+    <h2>MikroTik HotSpot</h2>
+    <p class="muted">Если телефон должен оставаться авторизованным при заблокированном экране, не ставьте <code>idle-timeout=1m</code>: RouterOS завершит сессию через минуту без трафика, хотя Wi-Fi останется подключён. Для режима «не отключать по простою» выполните:</p>
+    <pre><code>/ip hotspot set [find name=hotspot41] idle-timeout=0 keepalive-timeout=0
+/ip hotspot user profile set [find name=default] idle-timeout=0 keepalive-timeout=0 add-mac-cookie=no mac-cookie-timeout=0s</code></pre>
+    <p class="muted">Если нужно быстро отключать действительно ушедшие устройства, используйте 1–5 минут, но заблокированный телефон тоже будет отключён. Это профиль пользователя <code>default</code> и сам сервер <code>hotspot41</code>, а не профиль <code>hsprof1</code>. После изменения завершите активные сессии, чтобы они подхватили новые таймауты.</p>
+    <p class="muted">DHCP lease должен быть больше таймаута простоя. Для спящих телефонов рекомендуется 8 часов:</p>
+    <pre><code>/ip dhcp-server set [find name=DHCP-HotSpot] lease-time=8h
+/ip hotspot profile set [find name=hsprof1] radius-interim-update=10s</code></pre>
+  </section>
+
+  <section class="card">
+    <h2>Параметры окружения</h2>
+    <div class="kv">
+      <div><span>HTTP</span><b>{{.Config.HTTPAddr}}</b></div>
+      <div><span>Админка</span><b>{{.Config.AdminAddr}}</b></div>
+      <div><span>Метрики</span><b>{{.Config.MetricsAddr}}</b></div>
+      <div><span>RADIUS auth</span><b>{{.Config.RadiusAuthAddr}}</b></div>
+      <div><span>RADIUS accounting</span><b>{{.Config.RadiusAcctAddr}}</b></div>
+      <div><span>CoA</span><b>{{.Config.RadiusCoaAddr}}</b></div>
+      <div><span>SIP listen</span><b>{{.Config.SIPListen}}</b></div>
+      <div><span>SIP включён</span><b>{{.Config.SIPEnabled}}</b></div>
+      <div><span>NetFlow</span><b>{{if .Config.NetflowEnabled}}{{.Config.NetflowListen}}{{else}}выключен{{end}}</b></div>
+      <div><span>NetFlow БД</span><b>{{if .Config.NetflowEnabled}}{{.Config.NetflowDBPath}}{{else}}—{{end}}</b></div>
+      <div><span>NetFlow хранение</span><b>{{if .Config.NetflowEnabled}}{{.Config.NetflowRetentionDays}} дн.{{else}}—{{end}}</b></div>
+      <div><span>NetFlow экспорт</span><b>{{if .Config.NetflowExportURL}}{{.Config.NetflowExportURL}} → {{.Config.NetflowExportTable}}{{else}}выключен{{end}}</b></div>
+      <div><span>TTL звонка</span><b>{{.Config.CallTTL}}</b></div>
+      {{if .SMSEnabled}}
+      <div><span>TTL SMS-кода</span><b>{{.Config.OTPTTL}}</b></div>
+      <div><span>Кулдаун SMS</span><b>{{.Config.OTPResend}}</b></div>
+      <div><span>Лимит SMS на номер/день</span><b>{{.Config.SMSMaxPerPhoneDay}}</b></div>
+      {{end}}
+      <div><span>Транков</span><b>{{.TrunkCount}}</b></div>
+      <div><span>Каталог HotSpot</span><b>{{if .Config.HotspotHTMLDir}}{{.Config.HotspotHTMLDir}}{{else}}не подключён{{end}}</b></div>
+    </div>
+    <p class="muted">Эти параметры задаются переменными окружения. Секреты в интерфейсе не отображаются.</p>
+  </section>
+
+  <section class="card">
+    <h2>Резервные копии</h2>
+    <form method="post" action="/backup" class="inline">
+      <input type="hidden" name="csrf" value="{{.CSRF}}">
+      <button class="btn" type="submit">Создать бэкап</button>
+    </form>
+    <p class="muted">Файлы сохраняются в каталоге данных. Скачать последний: <a href="/backup/download?file=auth-latest.db">auth-latest.db</a> (если доступен).</p>
+    <p><a class="btn ghost small" href="/help?kind=db">Оценка размера базы данных</a></p>
+    <p><a class="btn ghost small" href="/tls">Настроить HTTPS и сертификат</a></p>
+  </section>
+
+  <section class="card">
+    <h2>Резервные копии на FTP</h2>
+    <form method="post" action="/settings/ftp" class="form grid-form">
+      <input type="hidden" name="csrf" value="{{.CSRF}}">
+      <label class="check"><input type="checkbox" name="backup_ftp_enabled" {{if .FTPEnabled}}checked{{end}}> <span>Включить выгрузку на FTP</span></label>
+      <label>FTP-сервер <input name="backup_ftp_host" value="{{index .Settings "backup_ftp_host"}}" placeholder="ftp.example.ru"></label>
+      <label>Порт <input name="backup_ftp_port" inputmode="numeric" value="{{index .Settings "backup_ftp_port"}}"></label>
+      <label>Логин <input name="backup_ftp_user" value="{{index .Settings "backup_ftp_user"}}" autocomplete="off"></label>
+      <label>Пароль <input name="backup_ftp_password" type="password" autocomplete="new-password" placeholder="{{if .FTPPasswordSet}}задан, оставьте пустым{{else}}необязательно{{end}}"></label>
+      <label>Каталог <input name="backup_ftp_dir" value="{{index .Settings "backup_ftp_dir"}}" placeholder="/backups"></label>
+      <label>Время выгрузки <input name="backup_ftp_time" type="time" value="{{index .Settings "backup_ftp_time"}}"></label>
+      <label>Хранить файлов <input name="backup_ftp_keep" inputmode="numeric" value="{{index .Settings "backup_ftp_keep"}}" placeholder="7"></label>
+      <label class="check"><input type="checkbox" name="backup_ftp_clear_password"> <span>Удалить сохранённый пароль</span></label>
+      <p class="muted wide">Последняя выгрузка: {{.FTPLastAt}}. Время — в часовом поясе контейнера. Пароль хранится в зашифрованном виде. FTP передаёт данные без шифрования — используйте доверенную сеть или VPN.</p>
+      <div class="form-actions"><button class="btn primary" type="submit">Сохранить FTP</button></div>
+    </form>
+    <form method="post" action="/backup/ftp" class="inline" onsubmit="return confirm('Создать бэкап и выгрузить на FTP сейчас?')">
+      <input type="hidden" name="csrf" value="{{.CSRF}}">
+      <button class="btn" type="submit" {{if not .FTPEnabled}}disabled{{end}}>Выгрузить сейчас</button>
+    </form>
+  </section>
+
+  <section class="card warning-card">
+    <h2>Опасная зона</h2>
+    <p>Выберите, что удалить. Настройки, администраторы и RADIUS-секрет сохраняются.</p>
+    <form method="post" action="/settings/reset-data" class="form" onsubmit="return confirm('Удалить выбранные данные без возможности восстановления?')">
+      <input type="hidden" name="csrf" value="{{.CSRF}}">
+      <div class="grid two">
+        <label class="check"><input type="checkbox" name="reset_users" checked> <span>Пользователи и доступ</span></label>
+        <label class="check"><input type="checkbox" name="reset_plans" checked> <span>Тарифы</span></label>
+        <label class="check"><input type="checkbox" name="reset_recreate_plans"> <span>Пересоздать тарифы по умолчанию</span></label>
+        <label class="check"><input type="checkbox" name="reset_coupons" checked> <span>Купоны и ваучеры</span></label>
+        <label class="check"><input type="checkbox" name="reset_sessions" checked> <span>Сессии, события и статистика</span></label>
+        <label class="check"><input type="checkbox" name="reset_audit" checked> <span>Журнал действий</span></label>
+        <label class="check"><input type="checkbox" name="reset_ads"> <span>Реклама</span></label>
+        <label class="check"><input type="checkbox" name="reset_nas"> <span>NAS и филиалы</span></label>
+        <label class="check"><input type="checkbox" name="reset_sip"> <span>SIP-транки</span></label>
+        {{if .SMSEnabled}}<label class="check"><input type="checkbox" name="reset_sms"> <span>SMS-шлюзы</span></label>{{end}}
+      </div>
+      <p class="muted">При удалении пользователей также удаляются их сессии. При удалении тарифов — доступ и купоны. {{if .SMSEnabled}}SIP, NAS, реклама и SMS-шлюзы по умолчанию сохраняются.{{else}}SIP, NAS и реклама по умолчанию сохраняются.{{end}} «Пересоздать тарифы по умолчанию» удаляет текущие тарифы и создаёт стандартный набор.</p>
+      <label>Введите <code>УДАЛИТЬ</code> для подтверждения <input name="confirm" required autocomplete="off"></label>
+      <button class="btn danger" type="submit">Удалить выбранное</button>
+    </form>
+  </section>
+</main>
+{{template "foot" .}}
+{{end}}

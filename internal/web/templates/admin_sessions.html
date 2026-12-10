@@ -1,0 +1,64 @@
+{{define "page"}}{{template "head" .}}
+{{template "admin_header" .}}
+<main class="container wide">
+  {{template "flash" .}}
+  <h1>Активные сессии</h1>
+  <p class="muted">Данные из RADIUS accounting. «Отключить» завершает сессию, но портал запоминает пользователя и тариф. «Сбросить авторизацию» требует повторного входа по телефону, купону или ваучеру.</p>
+  <p class="muted">«Простой» — когда сессия завершится из-за отсутствия трафика: по таймауту MikroSpot64 или MikroTik. Окончание тарифа смотрите в колонке «Осталось». DHCP lease должен быть больше таймаута простоя.</p>
+  <section class="card">
+    {{if .Sessions}}
+    <table class="table">
+      <thead><tr><th>Пользователь</th><th>Тариф</th><th>Ручные параметры</th><th>Осталось</th><th>Простой</th><th>IP</th><th>NAS</th><th>Начало</th><th>Время</th><th>Вход</th><th>Выход</th><th></th></tr></thead>
+      <tbody>
+      {{range .Sessions}}
+        <tr>
+          <td><a href="/users?q={{.Username}}">{{.Username}}</a>{{if .Phone}}<br><span class="muted small-text">{{.Phone}}</span>{{end}}</td>
+          <td>{{if .PlanName}}<b>{{.PlanName}}</b>
+            <div class="muted small-text" style="margin-top:4px">
+              до лимита: {{if .PlanTraffic}}{{traffic .PlanTraffic}}{{else}}без лимита{{end}} · {{if .PlanSpeedDown}}{{rate .PlanSpeedDown}}/{{rate .PlanSpeedUp}}{{else}}без ограничения{{end}}<br>
+              после лимита: {{if .PlanHasThrottle}}{{if .PlanThrottleSize}}{{traffic .PlanThrottleSize}}{{else}}без ограничения{{end}} · {{rate .PlanThrottleDown}}/{{rate .PlanThrottleUp}}{{else}}отключение{{end}}<br>
+              срок: {{if .PlanDurationSec}}{{.PlanDurationSec | duration}}{{else}}без ограничения{{end}}
+            </div>
+          {{else}}—{{end}}</td>
+          <td class="nowrap">{{range .Manual}}<span class="pill">{{.}}</span><br>{{else}}—{{end}}</td>
+          <td class="nowrap">
+            {{if .HasQuota}}
+              {{if .TimeUnlimited}}время: ∞{{else}}время: {{.RemainingSec | duration}}{{end}}<br>
+              трафик: {{if .TrafficUnlimited}}∞{{else if .Throttled}}0 Б из {{traffic .PlanTraffic}} · {{ratePretty .PlanSpeedDown}}<br><span class="muted small-text">{{if .PlanThrottleSize}}после лимита: {{.TrafficLeft | bytes}} из {{traffic .PlanThrottleSize}} · {{ratePretty .PlanThrottleDown}}{{else}}включён безлимит {{ratePretty .PlanThrottleDown}}{{end}}</span>{{else if .TrafficExhausted}}исчерпан из {{traffic .PlanTraffic}} · {{ratePretty .PlanSpeedDown}}{{else}}{{.TrafficLeft | bytes}} из {{traffic .PlanTraffic}} · {{ratePretty .PlanSpeedDown}}{{end}}
+              {{if .SpeedLimited}}<br><span class="muted small-text">скорость: {{rate .ThrottleDown}}/{{rate .ThrottleUp}}{{if .ThrottleUntil}} до {{ts .ThrottleUntil}}{{end}}</span>{{end}}
+              {{if .EndsAt}}<br><span class="muted small-text">доступ до {{ts .EndsAt}}</span>{{end}}
+            {{else}}—{{end}}
+          </td>
+          <td class="nowrap">
+            {{if .DropAt}}
+              <b>{{.DropReason}}</b><br>
+              <span class="muted small-text">до {{ts .DropAt}} - {{.DropTimeoutMin}} мин</span>
+            {{else}}не отключать{{end}}
+          </td>
+          <td><code>{{.IP}}</code><br><span class="muted small-text">{{.MAC}}</span></td>
+          <td>{{if .NASName}}<b>{{.NASName}}</b><br><span class="muted small-text">{{.NASIP}}</span>{{else}}{{.NASIP}}{{end}}</td>
+          <td class="nowrap">{{ts .StartedAt}}</td>
+          <td>{{.SessionTime | duration}}</td>
+          <td>{{.InputOctets | bytes}}</td>
+          <td>{{.OutputOctets | bytes}}</td>
+          <td class="actions">
+            <form method="post" action="/sessions/disconnect" class="inline" onsubmit="return confirm('Отключить сессию? Портал запомнит пользователя и тариф.')">
+              <input type="hidden" name="csrf" value="{{$.CSRF}}">
+              <input type="hidden" name="acct_session_id" value="{{.AcctSessionID}}">
+              <button class="btn small danger" type="submit">Отключить</button>
+            </form>
+            <form method="post" action="/sessions/reset-auth" class="inline" onsubmit="return confirm('Сбросить авторизацию? При следующем входе потребуется телефон, купон или ваучер.')">
+              <input type="hidden" name="csrf" value="{{$.CSRF}}">
+              <input type="hidden" name="acct_session_id" value="{{.AcctSessionID}}">
+              <button class="btn small ghost" type="submit">Сбросить авторизацию</button>
+            </form>
+          </td>
+        </tr>
+      {{end}}
+      </tbody>
+    </table>
+    {{else}}<p class="muted">Активных сессий нет.</p>{{end}}
+  </section>
+</main>
+{{template "foot" .}}
+{{end}}

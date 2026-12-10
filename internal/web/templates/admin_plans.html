@@ -1,0 +1,199 @@
+{{define "page"}}{{template "head" .}}
+{{template "admin_header" .}}
+<main class="container wide">
+  {{template "flash" .}}
+  <h1>Тарифы</h1>
+
+  <section class="card">
+    <h2>Новый тариф</h2>
+    <form method="post" action="/plans/create" class="form">
+      <input type="hidden" name="csrf" value="{{.CSRF}}">
+      <fieldset>
+        <legend>Основное</legend>
+        <div class="field-grid">
+          <label>Название <input name="name" required></label>
+          <label>Код <input name="code" placeholder="day-1" required></label>
+          <label>Тип
+            <select name="type">
+              <option value="voucher">ваучер</option>
+              <option value="throttled">с ограничением скорости после трафика</option>
+              <option value="free">бесплатный</option>
+            </select>
+          </label>
+          <label>Длительность: дней <input name="duration_days" inputmode="numeric" placeholder="0"></label>
+          <label>часов <input name="duration_hours" inputmode="numeric" placeholder="0"></label>
+          <label>минут <input name="duration_minutes" inputmode="numeric" placeholder="15"></label>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>До лимита: трафик и скорость</legend>
+        <div class="field-grid">
+          <label>Трафик <input name="traffic_gb" placeholder="1G / 512M / 0 = без лимита"></label>
+          <label>Скорость вх. <input name="speed_down" placeholder="30M" title="Только латинские K/M, например 30M"></label>
+          <label>Скорость исх. <input name="speed_up" placeholder="30M" title="Только латинские K/M, например 30M"></label>
+        </div>
+        <p class="muted">Трафик: 1G, 100M, 512M. Скорость: 30M, 64K. Ноль — без ограничения.</p>
+      </fieldset>
+      <fieldset>
+        <legend>После лимита: трафик и скорость</legend>
+        <div class="field-grid">
+          <label>Трафик после лимита <input name="throttle_gb" placeholder="1G / 0 = без ограничения"></label>
+          <label>Скорость вх. <input name="throttle_down" placeholder="64K" title="Только латинские K/M, например 64K"></label>
+          <label>Скорость исх. <input name="throttle_up" placeholder="64K" title="Только латинские K/M, например 64K"></label>
+        </div>
+        <p class="muted">0 в трафике — безлимит на пониженной скорости. Если скорость не задана, после лимита доступ закрывается.</p>
+        <label class="check"><input type="checkbox" name="daily_reset"> <span>Обнулять трафик каждые сутки</span></label>
+        <label>Время обнуления <input type="time" name="reset_time" value="00:00"></label>
+        <label>Повторная выдача тарифа через, минут <input name="reuse_interval_minutes" inputmode="numeric" placeholder="0 = выключено"></label>
+        <p class="muted">После окончания доступа тариф можно получить заново. 60 — каждый час, 1440 — каждые сутки. Отсчёт начинается с момента окончания доступа.</p>
+        <p class="muted">Повторная выдача и ежедневное обнуление трафика взаимоисключающие: если задана повторная выдача, обнуление раз в сутки отключается. Повторная выдача имеет приоритет над запретом повторной авторизации.</p>
+        <label class="check"><input type="checkbox" name="count_active_time" checked> <span>Считать фактически использованное время</span></label>
+        <p class="muted">Таймер тарифа идёт только пока клиент онлайн. По умолчанию включено; снимите галочку для длинных тарифов, если время должно идти по календарю.</p>
+      </fieldset>
+      <fieldset>
+        <legend>Реклама и переход</legend>
+        <div class="field-grid">
+          <label>Показывать рекламу не чаще, чем раз в, часов <input name="ad_interval_hours" inputmode="decimal" placeholder="0 = при каждом входе"></label>
+          <label>Сайт после авторизации <input name="redirect_url" placeholder="https://example.ru (необязательно)"></label>
+        </div>
+        <p class="muted">Реклама показывается при подключении, но не чаще указанного интервала. Сессия при этом не обрывается. 0 — показывать при каждом входе.</p>
+        <label class="check"><input type="checkbox" name="active" checked> <span>Активен</span></label>
+        <label class="check"><input type="checkbox" name="ad_required"> <span>Показывать рекламу при входе</span></label>
+        <label class="check"><input type="checkbox" name="deny_reauth"> <span>Запретить интернет после повторной авторизации</span></label>
+        <p class="muted">Клиенту будет предложено обратиться на ресепшен, применить купон или ваучер.</p>
+      </fieldset>
+      <fieldset>
+        <legend>Простой сессии</legend>
+        <label class="check"><input type="checkbox" name="idle_timeout_override"> <span>Свой таймаут простоя</span></label>
+        <label>Таймаут, минут <input name="idle_timeout_minutes" inputmode="numeric" placeholder="0 = не отключать"></label>
+        <p class="muted">Если галочка не стоит — используется глобальное значение из настроек. 0 — не отключать по простою. Значение не должно быть больше idle-timeout в профиле MikroTik, иначе RouterOS отключит сессию раньше.</p>
+      </fieldset>
+      <div class="form-actions"><button class="btn primary" type="submit">Создать</button></div>
+    </form>
+  </section>
+
+  <section class="card">
+    <h2>Список тарифов</h2>
+    {{if .Plans}}
+    <table class="table">
+      <thead><tr><th>Код</th><th>Название</th><th>Тип</th><th>Время</th><th>Трафик</th><th>Скорость</th><th>После лимита</th><th>Статус</th><th></th></tr></thead>
+      <tbody>
+      {{range .Plans}}
+        <tr>
+          <td><code>{{.Code}}</code></td>
+          <td>{{.Name}}</td>
+          <td>{{.Type}}</td>
+          <td>{{.DurationSec | duration}}</td>
+          <td>{{traffic .TrafficBytes}}</td>
+          <td>{{if .SpeedDownKbps}}{{ratePretty .SpeedDownKbps}}/{{ratePretty .SpeedUpKbps}}{{else}}—{{end}}</td>
+          <td>
+            {{if .HasThrottle}}{{ratePretty .ThrottleDownKbps}}/{{ratePretty .ThrottleUpKbps}}{{if .ThrottleBytes}} + {{traffic .ThrottleBytes}}{{else}} без ограничения трафика{{end}}{{else}}отключение{{end}}
+            {{if .AdRequired}}<br><span class="muted small-text">реклама при входе</span>{{end}}
+            {{if .AdIntervalMinutes}}<br><span class="muted small-text">реклама не чаще раза в {{adHours .AdIntervalMinutes}} ч</span>{{end}}
+            {{if .CountActiveTime}}<br><span class="muted small-text">считается фактическое время</span>{{end}}
+            {{if .DailyReset}}<br><span class="muted small-text">сброс трафика в {{clock .ResetMinute}}</span>{{end}}
+            {{if .RedirectURL}}<br><span class="muted small-text">редирект: {{.RedirectURL}}</span>{{end}}
+            {{if ge .IdleTimeoutMin 0}}<br><span class="muted small-text">простой: {{if .IdleTimeoutMin}}{{.IdleTimeoutMin}} мин{{else}}не отключать{{end}}</span>{{end}}
+          </td>
+          <td>{{if .Active}}<span class="pill ok">активен</span>{{else}}<span class="pill">выкл</span>{{end}}</td>
+          <td class="actions">
+            <details class="inline-edit"><summary class="btn small ghost">Изменить</summary>
+              <form method="post" action="/plans/save" class="form">
+                <input type="hidden" name="csrf" value="{{$.CSRF}}">
+                <input type="hidden" name="id" value="{{.ID}}">
+                <fieldset>
+                  <legend>Основное</legend>
+                  <div class="field-grid">
+                    <label>Название <input name="name" value="{{.Name}}" required></label>
+                    <label>Код <input name="code" value="{{.Code}}" required></label>
+                    <label>Тип <input name="type" value="{{.Type}}"></label>
+                    <label>Дней <input name="duration_days" inputmode="numeric" value="{{durDays .DurationSec}}"></label>
+                    <label>Часов <input name="duration_hours" inputmode="numeric" value="{{durHours .DurationSec}}"></label>
+                    <label>Минут <input name="duration_minutes" inputmode="numeric" value="{{durMinutes .DurationSec}}"></label>
+                  </div>
+                </fieldset>
+                <fieldset>
+                  <legend>До лимита: трафик и скорость</legend>
+                  <div class="field-grid">
+                    <label>Трафик <input name="traffic_gb" value="{{trafficInput .TrafficBytes}}" placeholder="1G / 0 = без лимита"></label>
+                    <label>Скорость вх. <input name="speed_down" value="{{rate .SpeedDownKbps}}" placeholder="30M"></label>
+                    <label>Скорость исх. <input name="speed_up" value="{{rate .SpeedUpKbps}}" placeholder="30M"></label>
+                  </div>
+                </fieldset>
+                <fieldset>
+                  <legend>После лимита: трафик и скорость</legend>
+                  <div class="field-grid">
+                    <label>Трафик после лимита <input name="throttle_gb" value="{{trafficInput .ThrottleBytes}}" placeholder="1G / 0 = без ограничения"></label>
+                    <label>Скорость вх. <input name="throttle_down" value="{{rate .ThrottleDownKbps}}" placeholder="64K"></label>
+                    <label>Скорость исх. <input name="throttle_up" value="{{rate .ThrottleUpKbps}}" placeholder="64K"></label>
+                  </div>
+                  <p class="muted">0 в трафике — безлимит на пониженной скорости. Если скорость не задана, после лимита доступ закрывается.</p>
+                  <label class="check"><input type="checkbox" name="daily_reset" {{if .DailyReset}}checked{{end}}> <span>Обнулять трафик каждые сутки</span></label>
+                  <label>Время обнуления <input type="time" name="reset_time" value="{{clock .ResetMinute}}"></label>
+                  <label>Повторная выдача тарифа через, минут <input name="reuse_interval_minutes" inputmode="numeric" value="{{if .ReuseIntervalMin}}{{.ReuseIntervalMin}}{{end}}" placeholder="0 = выключено"></label>
+                  <p class="muted">После окончания доступа тариф можно получить заново. 60 — каждый час, 1440 — каждые сутки. Отсчёт начинается с момента окончания доступа.</p>
+                  <p class="muted">Повторная выдача и ежедневное обнуление трафика взаимоисключающие: если задана повторная выдача, обнуление раз в сутки отключается. Повторная выдача имеет приоритет над запретом повторной авторизации.</p>
+                  <label class="check"><input type="checkbox" name="count_active_time" {{if .CountActiveTime}}checked{{end}}> <span>Считать фактически использованное время</span></label>
+                  <p class="muted">Таймер тарифа идёт только пока клиент онлайн. Пока он офлайн, оставшееся время не уменьшается.</p>
+                </fieldset>
+                <fieldset>
+                  <legend>Реклама и переход</legend>
+                  <div class="field-grid">
+                    <label>Показывать рекламу не чаще, чем раз в, часов <input name="ad_interval_hours" value="{{adHours .AdIntervalMinutes}}" placeholder="0 = при каждом входе"></label>
+                    <label>Сайт после авторизации <input name="redirect_url" value="{{.RedirectURL}}" placeholder="https://example.ru"></label>
+                  </div>
+                  <p class="muted">Реклама показывается при подключении, но не чаще указанного интервала. Сессия при этом не обрывается. 0 — показывать при каждом входе.</p>
+                  <label class="check"><input type="checkbox" name="active" {{if .Active}}checked{{end}}> <span>Активен</span></label>
+                  <label class="check"><input type="checkbox" name="ad_required" {{if .AdRequired}}checked{{end}}> <span>Показывать рекламу при входе</span></label>
+                  <label class="check"><input type="checkbox" name="deny_reauth" {{if .DenyReauth}}checked{{end}}> <span>Запретить интернет после повторной авторизации</span></label>
+                  <p class="muted">Клиенту будет предложено обратиться на ресепшен, применить купон или ваучер.</p>
+                </fieldset>
+                <fieldset>
+                  <legend>Простой сессии</legend>
+                  <label class="check"><input type="checkbox" name="idle_timeout_override" {{if ge .IdleTimeoutMin 0}}checked{{end}}> <span>Свой таймаут простоя</span></label>
+                  <label>Таймаут, минут <input name="idle_timeout_minutes" inputmode="numeric" value="{{if ge .IdleTimeoutMin 0}}{{.IdleTimeoutMin}}{{end}}" placeholder="0 = не отключать"></label>
+                  <p class="muted">Если галочка не стоит — используется глобальное значение из настроек. 0 — не отключать по простою. Значение не должно быть больше idle-timeout в профиле MikroTik, иначе RouterOS отключит сессию раньше.</p>
+                </fieldset>
+                <button class="btn primary small" type="submit">Сохранить</button>
+              </form>
+            </details>
+            {{if not $.IsOperator}}
+            <form method="post" action="/plans/delete" class="inline" onsubmit="return confirm('Отключить тариф?')">
+              <input type="hidden" name="csrf" value="{{$.CSRF}}">
+              <input type="hidden" name="id" value="{{.ID}}">
+              <button class="btn small danger" type="submit">Отключить</button>
+            </form>
+            {{end}}
+          </td>
+        </tr>
+      {{end}}
+      </tbody>
+    </table>
+    {{else}}<p class="muted">Тарифов пока нет.</p>{{end}}
+  </section>
+</main>
+<script>
+(function () {
+  var form = document.querySelector('form[action="/plans/create"]');
+  if (!form) return;
+  var box = form.querySelector('input[name=count_active_time]');
+  var days = form.querySelector('input[name=duration_days]');
+  var hours = form.querySelector('input[name=duration_hours]');
+  var mins = form.querySelector('input[name=duration_minutes]');
+  if (!box || !days || !hours || !mins) return;
+  var touched = false;
+  box.addEventListener('change', function () { touched = true; });
+  function update() {
+    if (touched) return;
+    var d = parseFloat(days.value) || 0;
+    var h = parseFloat(hours.value) || 0;
+    var m = parseFloat(mins.value) || 0;
+    var sec = d * 86400 + h * 3600 + m * 60;
+    box.checked = sec > 0 && sec < 21600;
+  }
+  [days, hours, mins].forEach(function (el) { el.addEventListener('input', update); });
+  update();
+})();
+</script>
+{{template "foot" .}}
+{{end}}

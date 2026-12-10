@@ -1,0 +1,76 @@
+{{define "page"}}{{template "head" .}}
+{{template "admin_header" .}}
+<main class="container wide">
+  {{template "flash" .}}
+  <h1>NAS и филиалы</h1>
+  <p class="muted">Каждый филиал — это отдельный MikroTik, который присылает RADIUS-запросы и раздаёт HotSpot. Укажите его адрес в <b>IP/CIDR NAS</b>, сеть гостей в <b>сети клиентов</b> и IP шлюза HotSpot. Портал возьмёт URL входа из записи филиала, поэтому адреса сетей могут различаться.</p>
+  <p class="muted">Если список пуст, принимается любой NAS с глобальным RADIUS-секретом. После добавления хотя бы одной записи запросы с неизвестных адресов отклоняются.</p>
+
+  <section class="card">
+    <h2>Добавить NAS</h2>
+    <form method="post" action="/nas/create" class="form grid-form">
+      <input type="hidden" name="csrf" value="{{.CSRF}}">
+      <label>Название <input name="name" required placeholder="Филиал на Ленина"></label>
+      <label>IP/CIDR NAS <input name="nas_cidr" required placeholder="172.16.40.1/32"></label>
+      <label>Сеть клиентов <input name="client_cidr" placeholder="172.16.41.0/24"></label>
+      <label>IP шлюза HotSpot <input name="gateway_ip" placeholder="172.16.41.1"></label>
+      <label class="wide">URL входа HotSpot <input name="login_url" placeholder="http://172.16.41.1/login — можно оставить пустым"></label>
+      <label>RADIUS-секрет <input name="secret" type="password" autocomplete="new-password" placeholder="пусто — глобальный"></label>
+      <label class="check"><input type="checkbox" name="enabled" checked> <span>Включён</span></label>
+      <div class="form-actions"><button class="btn primary" type="submit">Добавить NAS</button></div>
+    </form>
+    <p class="muted">Для одного филиала достаточно IP шлюза: портал сформирует <code>http://IP-шлюза/login</code>. Полный URL нужен, если HotSpot работает на нестандартном порту или за HTTPS.</p>
+  </section>
+
+  <section class="card">
+    <h2>Подключённые NAS</h2>
+    {{if .NAS}}
+    <table class="table">
+      <thead><tr><th>Название</th><th>NAS</th><th>Клиенты</th><th>Вход HotSpot</th><th>Секрет</th><th>Статус</th><th></th></tr></thead>
+      <tbody>
+      {{range .NAS}}
+        <tr>
+          <td><b>{{.Name}}</b></td>
+          <td><code>{{.NASCIDR}}</code></td>
+          <td>{{if .ClientCIDR}}<code>{{.ClientCIDR}}</code>{{else}}<span class="muted">не задана</span>{{end}}</td>
+          <td>{{if .LoginURL}}<code>{{.LoginURL}}</code>{{else if .GatewayIP}}<code>http://{{.GatewayIP}}/login</code>{{else}}<span class="muted">—</span>{{end}}</td>
+          <td>{{if .SecretEnc}}<span class="pill">свой</span>{{else}}<span class="muted">глобальный</span>{{end}}</td>
+          <td>{{if .Enabled}}<span class="pill ok">включён</span>{{else}}<span class="pill">выкл</span>{{end}}</td>
+          <td class="actions">
+            <details class="inline-edit"><summary class="btn small ghost">Изменить</summary>
+              <form method="post" action="/nas/save" class="form">
+                <input type="hidden" name="csrf" value="{{$.CSRF}}">
+                <input type="hidden" name="id" value="{{.ID}}">
+                <label>Название <input name="name" value="{{.Name}}" required></label>
+                <label>IP/CIDR NAS <input name="nas_cidr" value="{{.NASCIDR}}" required></label>
+                <label>Сеть клиентов <input name="client_cidr" value="{{.ClientCIDR}}"></label>
+                <label>IP шлюза HotSpot <input name="gateway_ip" value="{{.GatewayIP}}"></label>
+                <label>URL входа HotSpot <input name="login_url" value="{{.LoginURL}}"></label>
+                <label>Новый RADIUS-секрет <input name="secret" type="password" autocomplete="new-password" placeholder="оставьте пустым, чтобы не менять"></label>
+                <label class="check"><input type="checkbox" name="clear_secret"> <span>Удалить свой секрет и использовать глобальный</span></label>
+                <label class="check"><input type="checkbox" name="enabled" {{if .Enabled}}checked{{end}}> <span>Включён</span></label>
+                <button class="btn primary small" type="submit">Сохранить</button>
+              </form>
+            </details>
+            <form method="post" action="/nas/delete" class="inline" onsubmit="return confirm('Удалить NAS? Его запросы перестанут приниматься.')">
+              <input type="hidden" name="csrf" value="{{$.CSRF}}">
+              <input type="hidden" name="id" value="{{.ID}}">
+              <button class="btn small danger" type="submit">Удалить</button>
+            </form>
+          </td>
+        </tr>
+      {{end}}
+      </tbody>
+    </table>
+    {{else}}<p class="muted">NAS не добавлены. RADIUS принимает запросы с любым адресом, если совпадает глобальный секрет.</p>{{end}}
+  </section>
+
+  <section class="card">
+    <h2>Настройка MikroTik</h2>
+    <pre><code>/radius add service=hotspot address=IP-СЕРВЕРА secret=СЕКРЕТ
+/ip hotspot profile set [find name=hsprof1] use-radius=yes radius-accounting=yes</code></pre>
+    <p class="muted">Для каждого филиала добавьте его IP в список NAS. Секрет можно задать свой для каждого роутера — тогда при смене одного филиала не придётся менять остальные.</p>
+  </section>
+</main>
+{{template "foot" .}}
+{{end}}

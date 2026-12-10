@@ -1,0 +1,38 @@
+{{define "page"}}{{template "head" .}}
+<main class="container narrow">
+  <header class="setup-brand"><span class="brand-mark">{{.BrandIcon}}</span> {{.BrandName}}
+    <span class="lang-switch" role="group" aria-label="Language" style="margin-left:auto">
+      <button type="button" data-lang="ru">RU</button>
+      <button type="button" data-lang="en">EN</button>
+    </span>
+  </header>
+  <section class="card">
+    <h1>Первичная настройка</h1>
+    <p class="muted">Создайте администратора и задайте базовые параметры. Это окно доступно только до завершения установки.</p>
+    {{template "flash" .}}
+    <form method="post" action="/setup" class="form">
+      <fieldset>
+        <legend>Администратор</legend>
+        <label>Логин <input name="login" required minlength="3" autocomplete="username"></label>
+        <label>Пароль <input name="password" type="password" required minlength="12" autocomplete="new-password"></label>
+        <label>Повторите пароль <input name="password2" type="password" required minlength="12" autocomplete="new-password"></label>
+        <label class="check"><input type="checkbox" name="enable_totp" value="1"> <span>Включить двухфакторную аутентификацию (TOTP)</span></label>
+      </fieldset>
+      <fieldset>
+        <legend>Портал</legend>
+        <label>Название сети <input name="site_name" value="{{.SiteNameInput}}" placeholder="{{.SiteName}}"></label>
+        <label>Часовой пояс <input name="timezone" value="{{.Timezone}}" placeholder="Europe/Moscow"></label>
+        <label>Публичный адрес портала <input name="portal_base_url" value="{{.PortalBaseURL}}" placeholder="https://wifi.example.ru"></label>
+      </fieldset>
+      <fieldset>
+        <legend>Доступ</legend>
+        <label>Номер для входящих звонков (DID) <input name="sip_number" value="{{.SIPNumber}}" placeholder="+7 495 000-00-00"></label>
+        <label>RADIUS-секрет для MikroTik <input name="radius_secret" value="{{.RadiusSecret}}" placeholder="сгенерируется автоматически"></label>
+        <p class="muted">Тот же секрет нужно указать в настройках RADIUS на роутере.</p>
+      </fieldset>
+      <button class="btn primary" type="submit">Завершить настройку</button>
+    </form>
+  </section>
+</main>
+{{template "foot" .}}
+{{end}}

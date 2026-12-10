@@ -1,0 +1,51 @@
+{{define "page"}}{{template "head" .}}
+{{template "admin_header" .}}
+<main class="container wide">
+  {{template "flash" .}}
+  <h1>Отчёты</h1>
+
+  <div class="grid two">
+    <section class="card">
+      <h2>Воронка авторизации сегодня</h2>
+      <div class="kv">
+        <div><span>Звонки начаты</span><b>{{.Funnel.CallStarted}}</b></div>
+        <div><span>Звонки подтверждены</span><b>{{.Funnel.CallVerified}}</b></div>
+        <div><span>SMS начаты</span><b>{{.Funnel.SMSStarted}}</b></div>
+        <div><span>SMS подтверждены</span><b>{{.Funnel.SMSVerified}}</b></div>
+        <div><span>Выдано доступов</span><b>{{.Funnel.Grants}}</b></div>
+      </div>
+      <h2>SMS сегодня</h2>
+      <div class="kv">
+        <div><span>Всего</span><b>{{.SMS.Total}}</b></div>
+        <div><span>Отправлено</span><b>{{.SMS.Sent}}</b></div>
+        <div><span>Доставлено</span><b>{{.SMS.Delivered}}</b></div>
+        <div><span>Ошибки</span><b>{{.SMS.Failed}}</b></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Топ по трафику (7 дней)</h2>
+      {{if .TopTraffic}}
+      <table class="table compact">
+        <thead><tr><th>Пользователь</th><th>Трафик</th></tr></thead>
+        <tbody>{{range .TopTraffic}}<tr><td>{{.UserID}}</td><td>{{.Bytes | bytes}}</td></tr>{{end}}</tbody>
+      </table>
+      {{else}}<p class="muted">Нет данных usage_daily.</p>{{end}}
+      <h2>NetFlow</h2>
+      <p class="muted">NetFlow не хранится в контейнере. Журнал подключений доступен в ClickHouse.</p>
+      <p><a class="btn ghost small" href="/clickhouse">Открыть NetFlow в ClickHouse</a></p>
+    </section>
+
+    <section class="card">
+      <h2>Журнал действий</h2>
+      {{if .Audit}}
+      <table class="table compact">
+        <thead><tr><th>Время</th><th>Кто</th><th>Действие</th><th>Объект</th><th>IP</th></tr></thead>
+        <tbody>{{range .Audit}}<tr><td class="nowrap">{{ts .TS}}</td><td>{{.Actor}}</td><td>{{.Action}}</td><td>{{.Entity}}</td><td>{{.IP}}</td></tr>{{end}}</tbody>
+      </table>
+      {{else}}<p class="muted">Пусто.</p>{{end}}
+    </section>
+  </div>
+</main>
+{{template "foot" .}}
+{{end}}

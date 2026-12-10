@@ -1,0 +1,1 @@
+ALTER TABLE radius_sessions ADD COLUMN mac TEXT NOT NULL DEFAULT '';

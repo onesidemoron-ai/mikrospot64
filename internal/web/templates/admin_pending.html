@@ -1,0 +1,61 @@
+{{define "page"}}{{template "head" .}}
+{{template "admin_header" .}}
+<main class="container wide">
+  {{template "flash" .}}
+  <h1>Ожидают авторизации</h1>
+  <p class="muted">Заявки по звонку, SMS и ручному запросу. После «Разрешить» гостевая страница получит логин и пароль при следующем опросе и автоматически войдёт в HotSpot.</p>
+
+  <section class="card">
+    {{if .Pending}}
+    <table class="table">
+      <thead><tr><th>Создана</th><th>Телефон</th><th>Способ</th><th>IP</th><th>Действует до</th><th>Тариф</th><th></th></tr></thead>
+      <tbody>
+      {{range .Pending}}
+        <tr>
+          <td class="nowrap">{{ts .CreatedAt}}</td>
+          <td>{{.Phone}}</td>
+          <td><span class="pill">{{statusName .Method}}</span></td>
+          <td>{{.IP}}</td>
+          <td class="nowrap">{{ts .ExpiresAt}}</td>
+          <td>
+            <form method="post" action="/pending/approve" class="inline">
+              <input type="hidden" name="csrf" value="{{$.CSRF}}">
+              <input type="hidden" name="id" value="{{.ID}}">
+              <input type="hidden" name="kind" value="{{.Kind}}">
+              <select name="plan_id">
+                <option value="">по умолчанию</option>
+                {{range $.Plans}}<option value="{{.ID}}">{{.Name}}</option>{{end}}
+              </select>
+              <button class="btn small primary" type="submit">Разрешить</button>
+            </form>
+          </td>
+          <td class="actions">
+            <form method="post" action="/pending/reject" class="inline" onsubmit="return confirm('Отклонить заявку?')">
+              <input type="hidden" name="csrf" value="{{$.CSRF}}">
+              <input type="hidden" name="id" value="{{.ID}}">
+              <input type="hidden" name="kind" value="{{.Kind}}">
+              <button class="btn small danger" type="submit">Отклонить</button>
+            </form>
+          </td>
+        </tr>
+      {{end}}
+      </tbody>
+    </table>
+    {{else}}
+    <p class="muted">Сейчас нет ожидающих заявок.</p>
+    {{end}}
+  </section>
+
+  <section class="card">
+    <h2>Как это работает</h2>
+    <ol class="steps">
+      <li>Гость открывает портал и вводит номер.</li>
+      <li>Если SMS/SIP не настроены, он нажимает «Нет звонка/SMS — запросить у администратора».</li>
+      <li>Заявка появляется на этой странице.</li>
+      <li>Администратор выбирает тариф и нажимает «Разрешить».</li>
+      <li>Портал гостя получает логин/пароль и отправляет форму HotSpot.</li>
+    </ol>
+  </section>
+</main>
+{{template "foot" .}}
+{{end}}

@@ -1,0 +1,125 @@
+{{define "page"}}{{template "head" .}}
+{{template "admin_header" .}}
+<main class="container wide">
+  {{template "flash" .}}
+  <h1>SMS-шлюзы</h1>
+
+  <div class="stat-grid">
+    <div class="stat"><span class="stat-val">{{.Summary.Total}}</span><span class="stat-label">SMS за сегодня</span></div>
+    <div class="stat"><span class="stat-val">{{.Summary.Sent}}</span><span class="stat-label">Отправлено</span></div>
+    <div class="stat"><span class="stat-val">{{.Summary.Delivered}}</span><span class="stat-label">Доставлено</span></div>
+    <div class="stat"><span class="stat-val">{{.Summary.Failed}}</span><span class="stat-label">Ошибки</span></div>
+  </div>
+
+  <section class="card">
+    <h2>Добавить шлюз</h2>
+    <form method="post" action="/sms/create" class="form grid-form">
+      <input type="hidden" name="csrf" value="{{.CSRF}}">
+      <label>Название <input name="name" required placeholder="SMS.RU"></label>
+      <label>Код <input name="code" placeholder="генерируется автоматически"></label>
+      <label>Тип API
+        <select name="api_type">
+          <option value="generic">generic HTTP</option>
+          <option value="smsru">SMS.RU</option>
+        </select>
+      </label>
+      <label>Базовый URL <input name="base_url" placeholder="https://sms.ru/sms/send"></label>
+      <label>Отправитель <input name="sender" placeholder="HotSpot"></label>
+      <label>Приоритет <input name="priority" inputmode="numeric" value="100"></label>
+      <label>API-ключ <input name="api_key" autocomplete="off"></label>
+      <label>Тип авторизации
+        <select name="auth_type">
+          <option value="bearer">Bearer</option>
+          <option value="basic">Basic</option>
+          <option value="query">query-параметр</option>
+          <option value="none">без авторизации</option>
+        </select>
+      </label>
+      <label>Логин <input name="username" autocomplete="off"></label>
+      <label>Пароль <input name="password" type="password" autocomplete="new-password"></label>
+      <label class="wide">Тело запроса (JSON/форма) <textarea name="body" rows="3" placeholder='{"to":"{{"{{phone_e164}}"}}","message":"{{"{{text}}"}}","from":"{{"{{sender}}"}}"}'></textarea></label>
+      <label>Путь к ID сообщения <input name="message_id_path" placeholder="data.id"></label>
+      <label>Путь к статусу <input name="status_path" placeholder="status"></label>
+      <label>Секрет webhook <input name="webhook_secret" autocomplete="off"></label>
+      <label>Тестовый номер <input name="test_number" placeholder="+79000000000"></label>
+      <label class="check"><input type="checkbox" name="enabled" checked> <span>Включён</span></label>
+      <div class="form-actions"><button class="btn primary" type="submit">Добавить</button></div>
+    </form>
+  </section>
+
+  <section class="card">
+    <h2>Шлюзы</h2>
+    {{if .Gateways}}
+    <table class="table">
+      <thead><tr><th>Код</th><th>Название</th><th>API</th><th>Приоритет</th><th>Статус</th><th>Ошибка</th><th></th></tr></thead>
+      <tbody>
+      {{range .Gateways}}
+        <tr>
+          <td><code>{{.Code}}</code></td>
+          <td>{{.Name}}</td>
+          <td>{{.APIType}}</td>
+          <td>{{.Priority}}</td>
+          <td>{{if .Enabled}}<span class="pill ok">включён</span>{{else}}<span class="pill">выкл</span>{{end}}</td>
+          <td class="muted">{{.LastError}}</td>
+          <td class="actions">
+            <details class="inline-edit"><summary class="btn small ghost">Изменить</summary>
+              <form method="post" action="/sms/update" class="form">
+                <input type="hidden" name="csrf" value="{{$.CSRF}}">
+                <input type="hidden" name="id" value="{{.ID}}">
+                <label>Название <input name="name" value="{{.Name}}"></label>
+                <label>API <input name="api_type" value="{{.APIType}}"></label>
+                <label>URL <input name="base_url" value="{{.BaseURL}}"></label>
+                <label>Отправитель <input name="sender" value="{{.Sender}}"></label>
+                <label>Приоритет <input name="priority" value="{{.Priority}}"></label>
+                <label>Тело <textarea name="body" rows="2">{{.BodyTemplate}}</textarea></label>
+                <label>API-ключ (новый) <input name="api_key" autocomplete="off"></label>
+                <label>Пароль (новый) <input name="password" type="password" autocomplete="new-password"></label>
+                <label>Секрет webhook (новый) <input name="webhook_secret" autocomplete="off"></label>
+                <label class="check"><input type="checkbox" name="enabled" {{if .Enabled}}checked{{end}}> <span>Включён</span></label>
+                <button class="btn primary small" type="submit">Сохранить</button>
+              </form>
+            </details>
+            <form method="post" action="/sms/test" class="inline">
+              <input type="hidden" name="csrf" value="{{$.CSRF}}">
+              <input type="hidden" name="id" value="{{.ID}}">
+              <input name="phone" placeholder="+7..." class="mini">
+              <button class="btn small" type="submit">Тест</button>
+            </form>
+            <form method="post" action="/sms/delete" class="inline" onsubmit="return confirm('Удалить шлюз?')">
+              <input type="hidden" name="csrf" value="{{$.CSRF}}">
+              <input type="hidden" name="id" value="{{.ID}}">
+              <button class="btn small danger" type="submit">Удалить</button>
+            </form>
+          </td>
+        </tr>
+      {{end}}
+      </tbody>
+    </table>
+    {{else}}<p class="muted">Шлюзы не настроены. Авторизация по SMS будет недоступна, пока шлюз не добавлен.</p>{{end}}
+  </section>
+
+  <section class="card">
+    <h2>Последние SMS</h2>
+    {{if .Messages}}
+    <table class="table compact">
+      <thead><tr><th>Время</th><th>Кому</th><th>Текст</th><th>Статус</th><th>Попытки</th><th>Ошибка</th></tr></thead>
+      <tbody>
+      {{range .Messages}}
+        <tr>
+          <td class="nowrap">{{ts .CreatedAt}}</td>
+          <td class="nowrap"><code>{{.Phone}}</code></td>
+          <td>{{.Text}}</td>
+          <td><span class="pill {{if eq .Status "delivered"}}ok{{else if eq .Status "failed"}}danger{{end}}">{{statusName .Status}}</span></td>
+          <td>{{.Attempts}}</td>
+          <td class="muted">{{if .Error}}{{.Error}}{{else}}{{.LastError}}{{end}}</td>
+        </tr>
+      {{end}}
+      </tbody>
+    </table>
+    {{else}}<p class="muted">Сообщений пока нет.</p>{{end}}
+    <p class="muted">Webhook для статусов: <code>/webhooks/sms/&lt;код шлюза&gt;</code>. Подпись — HMAC-SHA256 в заголовке <code>X-Signature</code>.</p>
+    <a class="btn ghost small" href="/help?kind=sms">Справка по провайдерам</a>
+  </section>
+</main>
+{{template "foot" .}}
+{{end}}

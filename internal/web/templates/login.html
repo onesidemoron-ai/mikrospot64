@@ -1,0 +1,22 @@
+{{define "page"}}{{template "head" .}}
+<main class="container narrow auth">
+  <header class="setup-brand"><span class="brand-mark">{{.BrandIcon}}</span> {{.BrandName}}
+    <span class="lang-switch" role="group" aria-label="Language" style="margin-left:auto">
+      <button type="button" data-lang="ru">RU</button>
+      <button type="button" data-lang="en">EN</button>
+    </span>
+  </header>
+  <section class="card">
+    <h1>Вход в админку</h1>
+    {{template "flash" .}}
+    <form method="post" action="/login" class="form">
+      <label>Логин <input name="login" required autocomplete="username" autofocus></label>
+      <label>Пароль <input name="password" type="password" required autocomplete="current-password"></label>
+      <label>Код TOTP <input name="totp" inputmode="numeric" autocomplete="one-time-code" placeholder="если включена 2FA"></label>
+      <button class="btn primary" type="submit">Войти</button>
+    </form>
+  </section>
+  <p class="muted center">Панель администратора отделена от гостевого портала.</p>
+</main>
+{{template "foot" .}}
+{{end}}

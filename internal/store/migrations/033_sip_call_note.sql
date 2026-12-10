@@ -1,0 +1,1 @@
+ALTER TABLE sip_trunks ADD COLUMN call_note TEXT NOT NULL DEFAULT '';

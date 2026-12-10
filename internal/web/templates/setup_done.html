@@ -1,0 +1,30 @@
+{{define "page"}}{{template "head" .}}
+<main class="container narrow">
+  <header class="setup-brand"><span class="brand-mark">{{.BrandIcon}}</span> {{.BrandName}}
+    <span class="lang-switch" role="group" aria-label="Language" style="margin-left:auto">
+      <button type="button" data-lang="ru">RU</button>
+      <button type="button" data-lang="en">EN</button>
+    </span>
+  </header>
+  <section class="card">
+    <h1>Настройка завершена</h1>
+    <p>Администратор <b>{{.AdminLogin}}</b> создан. Войдите в панель управления.</p>
+    {{if .TOTPSecret}}
+    <div class="notice">
+      <p><b>Сохраните секрет TOTP сейчас.</b> Он больше не будет показан.</p>
+      <p><code>{{.TOTPSecret}}</code></p>
+      <p class="muted">Добавьте его в приложение-аутентификатор вручную.</p>
+    </div>
+    {{end}}
+    <h2>Дальнейшие шаги</h2>
+    <ol class="steps">
+      <li>Настройте RADIUS на MikroTik: сервер <code>{{.AdminBase}}</code>, секрет <code>{{.RadiusSecret}}</code>.</li>
+      <li>Добавьте SIP-транк и проверьте регистрацию в разделе «SIP».</li>
+      <li>Подключите SMS-шлюз или оставьте авторизацию звонком.</li>
+      <li>Создайте тарифы и ваучеры.</li>
+    </ol>
+    <a class="btn primary" href="/login">Перейти ко входу</a>
+  </section>
+</main>
+{{template "foot" .}}
+{{end}}

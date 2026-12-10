@@ -1,0 +1,76 @@
+{{define "page"}}{{template "head" .}}
+{{template "admin_header" .}}
+<main class="container wide">
+  {{template "flash" .}}
+  <h1>ClickHouse</h1>
+
+  {{if .Config.AuthExportURL}}
+  <section class="card">
+    <h2>Логи</h2>
+    <p>События авторизации сохраняются в <code>{{.Config.AuthExportTable}}</code>, завершённые сессии — в <code>{{.Config.SessionExportTable}}</code>. Экспорт работает независимо от NetFlow.</p>
+    <p class="muted">Параметры: <code>AUTH_EXPORT_URL</code>, <code>AUTH_EXPORT_TABLE</code>, <code>SESSION_EXPORT_TABLE</code>, <code>AUTH_EXPORT_USER</code>, <code>AUTH_EXPORT_PASSWORD</code>, <code>AUTH_EXPORT_INTERVAL</code>, <code>AUTH_EXPORT_BATCH</code>, <code>AUTH_LOG_BUFFER_HOURS</code>.</p>
+    <p>Хранение в ClickHouse: <b>{{.LogRetentionDays}} дн.</b> <a href="/settings#clickhouse">Изменить</a></p>
+    <form method="post" action="/clickhouse/flush" class="inline">
+      <input type="hidden" name="csrf" value="{{.CSRF}}">
+      <button class="btn small" type="submit">Выгрузить логи сейчас</button>
+    </form>
+    {{if .AuthBacklog.Overdue}}<div class="notice">В очереди {{.AuthBacklog.TotalPending}} записей (авторизации и сессии), самое старое не отправлено более {{.AuthBacklog.Hours}} ч. Они не удаляются и будут отправлены после восстановления ClickHouse.</div>{{end}}
+  </section>
+  {{end}}
+
+  {{if .Disabled}}
+  <section class="card">
+    <h2>NetFlow в ClickHouse не настроен</h2>
+    <p>Укажите параметры окружения контейнера:</p>
+    <pre><code>NETFLOW_EXPORT_URL=http://192.168.88.10:8123
+NETFLOW_EXPORT_TABLE=hotspot.netflow
+NETFLOW_EXPORT_USER=default
+NETFLOW_EXPORT_PASSWORD=пароль</code></pre>
+    <p>Для авторизаций используется тот же ClickHouse, если задан <code>AUTH_EXPORT_URL</code> (или <code>NETFLOW_EXPORT_URL</code> как fallback).</p>
+    <p><a class="btn ghost small" href="/help?kind=clickhouse">Установка ClickHouse и DDL</a></p>
+  </section>
+  {{else}}
+  <section class="card">
+    <h2>Фильтры</h2>
+    <form method="get" action="/clickhouse" class="form grid-form">
+      <label>С <input type="datetime-local" name="from" value="{{.FromVal}}"></label>
+      <label>По <input type="datetime-local" name="to" value="{{.ToVal}}"></label>
+      <label>Пользователь, телефон, ID или MAC <input name="user" value="{{.Filter.User}}" placeholder="+7…, g_…, ID или MAC"></label>
+      <label>Источник, IP <input name="src" value="{{.Filter.Src}}" placeholder="172.16.41."></label>
+      <label>Назначение, IP <input name="dst" value="{{.Filter.Dst}}" placeholder="8.8.8.8"></label>
+      <label>Порт <input name="port" inputmode="numeric" value="{{if .Filter.Port}}{{.Filter.Port}}{{end}}"></label>
+      <label>Протокол <input name="protocol" inputmode="numeric" value="{{if .Filter.Protocol}}{{.Filter.Protocol}}{{end}}" placeholder="6 = TCP, 17 = UDP"></label>
+      <label>Мин. объём, МБ <input name="min_mb" inputmode="decimal" value="{{if .Filter.MinBytes}}{{.MinMB}}{{end}}"></label>
+      <label>Записей <input name="limit" inputmode="numeric" value="{{.Limit}}" min="100" max="1000"></label>
+      <div class="form-actions">
+        <button class="btn primary" type="submit">Показать</button>
+        <a class="btn ghost" href="/clickhouse">Сбросить</a>
+        <a class="btn" href="{{.Export}}">Выгрузить CSV</a>
+      </div>
+    </form>
+  </section>
+
+  {{if .Error}}
+  <section class="card"><p class="error-text">{{.Error}}</p></section>
+  {{else}}
+  <section class="card">
+    <h2>Данные <span class="muted small-text">({{.Total}} на странице)</span></h2>
+    {{if .Rows}}
+    <table class="table compact">
+      <thead><tr>{{range .Columns}}<th>{{.}}</th>{{end}}</tr></thead>
+      <tbody>
+        {{range $row := .Rows}}<tr>{{range $col := $.Columns}}<td>{{index $row $col}}</td>{{end}}</tr>{{end}}
+      </tbody>
+    </table>
+    <p class="muted">Страница {{.PageNo}}.</p>
+    <p>
+      {{if .PrevURL}}<a class="btn ghost small" href="{{.PrevURL}}">← Назад</a>{{end}}
+      {{if .NextURL}}<a class="btn ghost small" href="{{.NextURL}}">Вперёд →</a>{{end}}
+    </p>
+    {{else}}<p class="muted">Записей за выбранный период нет.</p>{{end}}
+  </section>
+  {{end}}
+  {{end}}
+</main>
+{{template "foot" .}}
+{{end}}

@@ -1,0 +1,38 @@
+{{define "page"}}{{template "head" .}}
+{{template "admin_header" .}}
+<main class="container wide">
+  {{template "flash" .}}
+  <h1>Логи авторизации</h1>
+  <p class="muted">SMS-коды и входящие звонки для авторизации. Значения кодов и телефоны видны администратору.</p>
+
+  <div class="tabs">
+    <a class="tab {{if eq .Method "all"}}active{{end}}" href="/codes">Все</a>
+    {{if .SMSEnabled}}<a class="tab {{if eq .Method "sms"}}active{{end}}" href="/codes?method=sms">SMS</a>{{end}}
+    <a class="tab {{if eq .Method "call"}}active{{end}}" href="/codes?method=call">Звонки</a>
+  </div>
+
+  <section class="card">
+    {{if .Rows}}
+    <table class="table">
+      <thead><tr><th>Время</th><th>Способ</th><th>Телефон</th><th>Детали</th><th>Статус</th><th>Дополнительно</th></tr></thead>
+      <tbody>
+      {{range .Rows}}
+        <tr>
+          <td class="nowrap">{{ts .Time}}</td>
+          <td>{{if eq .Method "call"}}<span class="pill">звонок</span>{{else}}<span class="pill">SMS</span>{{end}}</td>
+          <td class="nowrap"><code>{{.Phone}}</code></td>
+          <td>{{.Detail}}</td>
+          <td><span class="pill {{if eq .Status "verified"}}ok{{else if eq .Status "delivered"}}ok{{else if eq .Status "failed"}}danger{{else if eq .Status "cancelled"}}danger{{end}}">{{statusName .Status}}</span></td>
+          <td class="muted">{{.Extra}}</td>
+        </tr>
+      {{end}}
+      </tbody>
+    </table>
+    {{else}}<p class="muted">Записей пока нет.</p>{{end}}
+    {{if .SMSEnabled}}<a class="btn ghost small" href="/sms">Настройки SMS</a>{{end}}
+    <a class="btn ghost small" href="/sip">Настройки SIP</a>
+    <a class="btn ghost small" href="/pending">Ожидают подтверждения</a>
+  </section>
+</main>
+{{template "foot" .}}
+{{end}}

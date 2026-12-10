@@ -1,0 +1,68 @@
+{{define "page"}}{{template "head" .}}
+{{template "admin_header" .}}
+<main class="container wide">
+  {{template "flash" .}}
+  <h1>Ваучеры</h1>
+
+  <section class="card">
+    <h2>Создать ваучеры</h2>
+    {{if .Plans}}
+    <form method="post" action="/vouchers/create" class="form grid-form">
+      <input type="hidden" name="csrf" value="{{.CSRF}}">
+      <label>Тариф
+        <select name="plan_id" required>
+          {{range .Plans}}<option value="{{.ID}}">{{.Name}} ({{.Code}})</option>{{end}}
+        </select>
+      </label>
+      <label>Количество <input name="count" inputmode="numeric" value="1"></label>
+      <label>Префикс логина <input name="prefix" value="v-"></label>
+      <label>Свой логин (для 1 шт.) <input name="login" placeholder="необязательно"></label>
+      <label>Свой пароль <input name="password" placeholder="необязательно"></label>
+      <label>Использований <input name="max_uses" inputmode="numeric" value="1"></label>
+      <label>Срок действия, дней <input name="expires_days" inputmode="numeric" placeholder="0 = бессрочно"></label>
+      <label>ФИО гостя <input name="guest_name" placeholder="Иванов Иван"></label>
+      <label>Номер комнаты <input name="room" placeholder="101"></label>
+      <label>Паспортные данные <input name="passport" placeholder="серия и номер"></label>
+      <label>Телефон гостя <input name="guest_phone" placeholder="+7..."></label>
+      <label class="wide">Доп. информация <input name="extra" placeholder="заезд, пожелания, срок пребывания"></label>
+      <label class="wide">Комментарий <input name="comment"></label>
+      <p class="muted wide">Данные гостя попадут на печатную карточку A5. Для нескольких ваучеров они будут одинаковыми.</p>
+      <div class="form-actions"><button class="btn primary" type="submit">Создать</button></div>
+    </form>
+    {{else}}<p class="muted">Сначала создайте хотя бы один тариф.</p>{{end}}
+  </section>
+
+  <section class="card">
+    <h2>Ваучеры</h2>
+    {{if .Vouchers}}
+    <table class="table compact">
+      <thead><tr><th>Логин</th><th>Гость</th><th>Комната</th><th>Тариф</th><th>Статус</th><th>Использований</th><th>Действует до</th><th></th></tr></thead>
+      <tbody>
+      {{range .Vouchers}}
+        <tr>
+          <td><code>{{.Login}}</code></td>
+          <td>{{if .GuestName}}{{.GuestName}}{{else}}—{{end}}</td>
+          <td>{{if .Room}}{{.Room}}{{else}}—{{end}}</td>
+          <td>{{.PlanID}}</td>
+          <td><span class="pill {{if eq .Status "active"}}ok{{end}}">{{statusName .Status}}</span></td>
+          <td>{{.UsedCount}} / {{.MaxUses}}</td>
+          <td>{{if .ExpiresAt}}{{ts .ExpiresAt}}{{else}}бессрочно{{end}}</td>
+          <td class="actions">
+            <a class="btn small ghost" href="/vouchers/print?id={{.ID}}">Печать</a>
+            {{if eq .Status "active"}}
+            <form method="post" action="/vouchers/revoke" class="inline" onsubmit="return confirm('Отозвать ваучер?')">
+              <input type="hidden" name="csrf" value="{{$.CSRF}}">
+              <input type="hidden" name="id" value="{{.ID}}">
+              <button class="btn small danger" type="submit">Отозвать</button>
+            </form>
+            {{end}}
+          </td>
+        </tr>
+      {{end}}
+      </tbody>
+    </table>
+    {{else}}<p class="muted">Ваучеров пока нет.</p>{{end}}
+  </section>
+</main>
+{{template "foot" .}}
+{{end}}

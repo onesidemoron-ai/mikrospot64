@@ -1,0 +1,1 @@
+ALTER TABLE plans ADD COLUMN idle_timeout_min INTEGER NOT NULL DEFAULT -1;

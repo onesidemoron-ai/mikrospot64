@@ -1,0 +1,97 @@
+{{define "page"}}{{template "head" .}}
+{{template "admin_header" .}}
+<main class="container wide">
+  {{template "flash" .}}
+  <h1>Логи сессий</h1>
+  <p class="muted">История подключений: кто, когда, сколько времени и трафика. {{if .ClickHouse}}Локальный буфер: {{.BufferHours}} ч, далее ClickHouse. <a href="/settings#clickhouse">Настроить хранение</a>.{{else}}Хранение: {{.RetentionDays}} дн. <a href="/settings#clickhouse">Настроить ClickHouse</a>.{{end}}</p>
+  <p class="muted">Устройство определяется по User-Agent браузера, который открыл портал. Полная строка — в раскрывающемся «UA».</p>
+
+  <section class="card">
+    <form method="get" action="/logs" class="form grid-form">
+      <label>С даты <input type="date" name="from" value="{{.Filters.From}}"></label>
+      <label>По дату <input type="date" name="to" value="{{.Filters.To}}"></label>
+      <label>Поиск <input name="q" value="{{.Filters.Q}}" placeholder="Телефон, логин, MAC"></label>
+      <label>Статус
+        <select name="status">
+          <option value="all" {{if eq .Filters.Status "all"}}selected{{end}}>Все</option>
+          <option value="active" {{if eq .Filters.Status "active"}}selected{{end}}>Активные</option>
+          <option value="ended" {{if eq .Filters.Status "ended"}}selected{{end}}>Завершённые</option>
+        </select>
+      </label>
+      {{if .Filters.UserID}}<input type="hidden" name="user_id" value="{{.Filters.UserID}}">{{end}}
+      {{if .Filters.PlanID}}<input type="hidden" name="plan_id" value="{{.Filters.PlanID}}">{{end}}
+      <div class="form-actions">
+        <button class="btn primary" type="submit">Показать</button>
+        <a class="btn ghost" href="/logs">Сбросить</a>
+        <button class="btn" type="submit" formaction="/logs/export">Выгрузить в Excel</button>
+      </div>
+    </form>
+    {{if .Filters.UserID}}<p class="muted">Показаны логи только выбранного пользователя. <a href="/logs">Показать всех</a></p>{{end}}
+  </section>
+
+  <section class="grid three">
+    <div class="stat"><span class="muted">Сессий</span><b>{{.Total}}</b></div>
+    <div class="stat"><span class="muted">Скачано</span><b>{{bytes .TotalOut}}</b></div>
+    <div class="stat"><span class="muted">Отдано</span><b>{{bytes .TotalIn}}</b></div>
+    <div class="stat"><span class="muted">Суммарное время</span><b>{{duration .TotalTime}}</b></div>
+  </section>
+
+  <section class="card">
+    {{if .Rows}}
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Начало</th>
+          <th>Телефон</th>
+          <th>Логин</th>
+          <th>MAC</th>
+          <th>Устройство</th>
+          <th>IP</th>
+          <th>NAS</th>
+          <th>Тариф</th>
+          <th>Длительность</th>
+          <th>Скачано</th>
+          <th>Отдано</th>
+          <th>Всего</th>
+          <th>Статус</th>
+          <th>NetFlow</th>
+        </tr>
+      </thead>
+      <tbody>
+      {{range .Rows}}
+        <tr>
+          <td class="nowrap">{{ts .StartedAt}}</td>
+          <td class="nowrap">{{.Phone}}</td>
+          <td><code>{{.Login}}</code></td>
+          <td class="nowrap">{{.MAC}}</td>
+          <td>
+            <span title="{{.UserAgent}}">{{.Device}}</span>
+            {{if .UserAgent}}<details class="inline-edit"><summary class="muted">UA</summary><p class="muted" style="word-break:break-all">{{.UserAgent}}</p></details>{{end}}
+          </td>
+          <td class="nowrap">{{.IP}}</td>
+          <td>{{if .NASName}}{{.NASName}}<br><span class="muted small-text">{{.NASIP}}</span>{{else}}{{.NASIP}}{{end}}</td>
+          <td>{{.PlanName}}</td>
+          <td class="nowrap">{{duration .Duration}}</td>
+          <td class="nowrap">{{bytes .Download}}</td>
+          <td class="nowrap">{{bytes .Upload}}</td>
+          <td class="nowrap">{{bytes .Total}}</td>
+          <td class="nowrap">
+            {{if .Active}}<span class="pill ok">активна</span>{{else}}<span class="pill">завершена{{if .Terminate}} {{.Terminate}}{{end}}</span>{{end}}
+          </td>
+          <td class="nowrap"><a class="btn small ghost" href="{{.NetflowURL}}">Открыть</a></td>
+        </tr>
+      {{end}}
+      </tbody>
+    </table>
+    <div class="row" style="margin-top:12px">
+      {{if .PrevURL}}<a class="btn small" href="{{.PrevURL}}">Назад</a>{{end}}
+      <span class="muted">Страница {{.PageNum}} / {{.Pages}}</span>
+      {{if .NextURL}}<a class="btn small" href="{{.NextURL}}">Вперёд</a>{{end}}
+    </div>
+    {{else}}
+    <p class="muted">Записей нет. Измените период или фильтр.</p>
+    {{end}}
+  </section>
+</main>
+{{template "foot" .}}
+{{end}}

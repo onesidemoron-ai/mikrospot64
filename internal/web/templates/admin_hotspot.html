@@ -1,0 +1,133 @@
+{{define "page"}}{{template "head" .}}
+{{template "admin_header" .}}
+<main class="container wide">
+  {{template "flash" .}}
+  <h1>Шаблоны HotSpot</h1>
+  <p class="muted">Стандартный шаблон используется по умолчанию и не редактируется. Чтобы изменить оформление, создайте копию. Для Android, iPhone, Apple, Windows и остальных устройств можно выбрать свой шаблон.</p>
+
+  {{if .HotspotDir}}
+  <section class="card">
+    <h2>Выбор по платформам</h2>
+    <p class="muted">Если для платформы выбран пользовательский шаблон, страница HotSpot перенаправит устройство на него. «Стандартный» — встроенное оформление.</p>
+    <form method="post" action="/hotspot-template/platforms" class="form grid-form">
+      <input type="hidden" name="csrf" value="{{.CSRF}}">
+      <label>Android
+        <select name="android">
+          <option value="">Стандартный</option>
+          {{range .Templates}}{{if not .Standard}}<option value="{{.Slug}}" {{if eq .Slug (index $.Platforms "android")}}selected{{end}}>{{.Name}}</option>{{end}}{{end}}
+        </select>
+      </label>
+      <label>iPhone / iPad
+        <select name="iphone">
+          <option value="">Стандартный</option>
+          {{range .Templates}}{{if not .Standard}}<option value="{{.Slug}}" {{if eq .Slug (index $.Platforms "iphone")}}selected{{end}}>{{.Name}}</option>{{end}}{{end}}
+        </select>
+      </label>
+      <label>Apple (macOS)
+        <select name="apple">
+          <option value="">Стандартный</option>
+          {{range .Templates}}{{if not .Standard}}<option value="{{.Slug}}" {{if eq .Slug (index $.Platforms "apple")}}selected{{end}}>{{.Name}}</option>{{end}}{{end}}
+        </select>
+      </label>
+      <label>Windows
+        <select name="windows">
+          <option value="">Стандартный</option>
+          {{range .Templates}}{{if not .Standard}}<option value="{{.Slug}}" {{if eq .Slug (index $.Platforms "windows")}}selected{{end}}>{{.Name}}</option>{{end}}{{end}}
+        </select>
+      </label>
+      <label>Остальные
+        <select name="default">
+          <option value="">Стандартный</option>
+          {{range .Templates}}{{if not .Standard}}<option value="{{.Slug}}" {{if eq .Slug (index $.Platforms "default")}}selected{{end}}>{{.Name}}</option>{{end}}{{end}}
+        </select>
+      </label>
+      <div class="form-actions"><button class="btn primary" type="submit">Сохранить выбор</button></div>
+    </form>
+  </section>
+
+  <section class="card">
+    <h2>Шаблоны</h2>
+    <table class="table">
+      <thead><tr><th>Название</th><th>Тип</th><th>Действия</th></tr></thead>
+      <tbody>
+      {{range .Templates}}
+        <tr>
+          <td>{{.Name}}</td>
+          <td>{{if .Standard}}<span class="pill">стандартный</span>{{else}}<span class="pill ok">пользовательский</span>{{end}}</td>
+          <td class="actions">
+            <a class="btn small ghost" href="/hotspot-template?template={{.Slug}}&file=login.html">Открыть</a>
+            <form method="post" action="/hotspot-template/create" class="inline">
+              <input type="hidden" name="csrf" value="{{$.CSRF}}">
+              <input type="hidden" name="source" value="{{.Slug}}">
+              <input name="name" placeholder="Название копии" required>
+              <button class="btn small" type="submit">Копировать</button>
+            </form>
+            {{if not .Standard}}
+            <form method="post" action="/hotspot-template/delete" class="inline" onsubmit="return confirm('Удалить шаблон?')">
+              <input type="hidden" name="csrf" value="{{$.CSRF}}">
+              <input type="hidden" name="template" value="{{.Slug}}">
+              <button class="btn small danger" type="submit">Удалить</button>
+            </form>
+            {{end}}
+          </td>
+        </tr>
+      {{end}}
+      </tbody>
+    </table>
+    <p class="muted">Копия создаётся из выбранного шаблона. Стандартный шаблон всегда остаётся без изменений.</p>
+  </section>
+
+  <section class="card">
+    <h2>Сгенерировать стандартные страницы</h2>
+    <p class="muted">Перезаписывает восемь файлов в корне каталога HotSpot: <code>login.html</code>, <code>status.html</code>, <code>error.html</code>, <code>alogin.html</code>, <code>rlogin.html</code>, <code>redirect.html</code>, <code>radvert.html</code>, <code>logout.html</code>. Пользовательские шаблоны не затрагиваются.</p>
+    <form method="post" action="/hotspot-template/generate" class="form grid-form">
+      <input type="hidden" name="csrf" value="{{.CSRF}}">
+      <label class="wide">URL портала
+        <input name="portal_url" value="{{.PortalURL}}" placeholder="http://auth.1side.ru:8080/portal">
+      </label>
+      <div class="form-actions"><button class="btn primary" type="submit">Сгенерировать</button></div>
+    </form>
+  </section>
+
+  <section class="card">
+    <h2>Редактирование: {{.CurrentTemplateName}} / {{.CurrentFile}}</h2>
+    <div class="row" style="margin-bottom:10px">
+      {{range .Generated}}<a class="btn small ghost" href="/hotspot-template?template={{$.CurrentTemplate}}&file={{.}}">{{.}}</a>{{end}}
+    </div>
+    {{if .CurrentStandard}}
+    <p class="notice">Стандартный шаблон защищён от изменений. Создайте его копию выше и редактируйте копию.</p>
+    {{end}}
+    <form method="post" action="/hotspot-template/save" class="form">
+      <input type="hidden" name="csrf" value="{{.CSRF}}">
+      <input type="hidden" name="template" value="{{.CurrentTemplate}}">
+      <input type="hidden" name="file" value="{{.CurrentFile}}">
+      <label>Содержимое <code>{{.CurrentFile}}</code>
+        <textarea name="content" rows="24" spellcheck="false" {{if .CurrentStandard}}readonly{{end}}>{{.Content}}</textarea>
+      </label>
+      {{if not .CurrentStandard}}<div class="form-actions"><button class="btn primary" type="submit">Сохранить</button></div>{{end}}
+    </form>
+  </section>
+
+  <section class="card">
+    <h2>Каталог</h2>
+    <div class="kv">
+      <div><span>HOTSPOT_HTML_DIR</span><b>{{.HotspotDir}}</b></div>
+      <div><span>Файл</span><b>{{.LoginPath}}</b></div>
+      <div><span>Статус</span><b>{{if .Exists}}существует{{else}}ещё не создан{{end}}</b></div>
+    </div>
+    {{if .ReadError}}<p class="error-text">{{.ReadError}}</p>{{end}}
+    <p class="muted">XML-шаблоны в <code>xml/</code> не затрагиваются: это служебные ответы WISPr.</p>
+  </section>
+  {{else}}
+  <section class="card">
+    <h2>Каталог не подключён</h2>
+    <p>Добавьте монтирование каталога RouterOS в контейнер и переменную окружения:</p>
+    <pre class="code-block">/container/mounts/add list=MOUNT_HOTSPOT src=hotspot dst=/hotspot-html
+/container/envs/add list=ENV_HS key=HOTSPOT_HTML_DIR value="/hotspot-html"
+/container/set [find name=hotspot-auth] mountlists=MOUNT_HS,MOUNT_HOTSPOT envlist=ENV_HS</pre>
+    <p class="muted">Если файлы лежат в <code>flash/hotspot</code>, используйте <code>src=flash/hotspot</code>. После изменения mountlists/envlist перезапустите контейнер.</p>
+  </section>
+  {{end}}
+</main>
+{{template "foot" .}}
+{{end}}

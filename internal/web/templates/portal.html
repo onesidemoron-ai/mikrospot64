@@ -1,0 +1,1109 @@
+{{define "page"}}{{template "head" .}}
+{{template "public_header" .}}
+<main class="container portal">
+  <section class="hero" id="hero">
+    <h1 id="hero-title">Подключение к Wi-Fi</h1>
+    <p class="lead" id="hero-lead">{{if .PhoneAuthEnabled}}Подтвердите номер телефона или войдите по логину и паролю.{{else}}Войдите по логину и паролю или активируйте купон.{{end}}</p>
+  </section>
+  <noscript><div class="notice">Для работы авторизации включите JavaScript в браузере.</div></noscript>
+  {{if .Debug}}
+  <section class="card">
+    <h2>Диагностика портала</h2>
+    <div class="kv">
+      <div><span>Адрес клиента</span><b>{{.DebugRemoteIP}}</b></div>
+      <div><span>X-Real-IP</span><b>{{if .DebugRealIP}}{{.DebugRealIP}}{{else}}—{{end}}</b></div>
+      <div><span>X-Forwarded-For</span><b>{{if .DebugForwardedFor}}{{.DebugForwardedFor}}{{else}}—{{end}}</b></div>
+      <div><span>Вход HotSpot</span><b>{{if .HotspotLoginURL}}{{.HotspotLoginURL}}{{else}}не определён{{end}}</b></div>
+      <div><span>User-Agent</span><b>{{.UserAgent}}</b></div>
+    </div>
+    <p class="muted">Служебная информация. Закройте страницу или уберите <code>?debug=1</code> из адреса.</p>
+  </section>
+  {{end}}
+  <section class="card warning-card" id="mac-warning" hidden style="display:none">
+    <h2>Отключите случайный MAC-адрес</h2>
+    <p>Для авторизации нужен настоящий MAC-адрес устройства. Сейчас Wi-Fi использует случайный (приватный) MAC.</p>
+    <div id="mac-help"></div>
+    <p class="muted">После отключения забудьте эту Wi-Fi сеть и подключитесь заново.</p>
+    <button class="btn primary" type="button" onclick="location.reload()">Я отключил MAC — обновить</button>
+  </section>
+
+  <div id="portal-main">
+  <section class="card" id="device-card" hidden style="display:none">
+    <h2>Это устройство уже авторизовано</h2>
+    <p class="muted">Можно войти без повторного звонка и ввода номера.</p>
+    <div id="device-plan" class="kv"></div>
+    <button id="device-confirm-btn" class="btn primary btn-lg btn-block" type="button">Подтвердить вход</button>
+    <button id="device-other-btn" class="btn ghost btn-block" type="button">Войти другим номером</button>
+    <p id="device-error" class="error-text" hidden></p>
+  </section>
+
+  <div class="grid two" id="auth-view">
+    <section class="card" id="auth-card">
+      <h2>Авторизация</h2>
+      <div class="auth-methods" role="tablist">
+        {{if .CallEnabled}}<button class="auth-method {{if eq .DefaultMethod "call"}}active{{end}}" data-method="call" type="button">
+          <span class="am-icon">☎</span><span class="am-title">Звонок</span><span class="am-sub">входящий вызов</span>
+        </button>{{end}}
+        {{if .SMSEnabled}}<button class="auth-method {{if eq .DefaultMethod "sms"}}active{{end}}" data-method="sms" type="button">
+          <span class="am-icon">✉</span><span class="am-title">SMS-код</span><span class="am-sub">код в сообщении</span>
+        </button>{{end}}
+        <button class="auth-method {{if eq .DefaultMethod "voucher"}}active{{end}}" data-method="voucher" type="button">
+          <span class="am-icon">⌘</span><span class="am-title">Логин / пароль</span><span class="am-sub">ваучер или пользователь</span>
+        </button>
+      </div>
+      {{if not .PhoneAuthEnabled}}<p class="muted">Авторизация по телефону отключена. Используйте логин, пароль или купон.</p>{{end}}
+
+      <div id="panel-phone">
+        <label class="phone-label">Номер телефона
+          <input id="phone" class="input-lg phone-input" inputmode="tel" autocomplete="tel" maxlength="18" placeholder="+7 (900) 000-00-00">
+        </label>
+        <label class="check">
+          <input id="consent" type="checkbox">
+          <span>Согласен на обработку номера для авторизации доступа</span>
+        </label>
+        <button id="start-btn" class="btn primary btn-lg btn-block" type="button">Продолжить</button>
+        <button id="manual-btn" class="btn ghost" type="button">{{if and .CallEnabled .SMSEnabled}}Нет звонка/SMS{{else if .CallEnabled}}Нет звонка{{else if .SMSEnabled}}Нет SMS{{else}}Запросить{{end}} — запросить у администратора</button>
+        <p id="auth-error" class="error-text" hidden></p>
+      </div>
+
+      <div id="panel-manual" hidden style="display:none">
+        <p class="success-text">Заявка отправлена администратору.</p>
+        <p>Ожидайте подтверждения. После разрешения доступ откроется автоматически.</p>
+        <p id="manual-timer" class="muted"></p>
+        <p id="manual-error" class="error-text" hidden></p>
+        <button id="manual-cancel" class="btn ghost" type="button">Отмена</button>
+      </div>
+
+      <div id="panel-call" hidden style="display:none">
+        <p>Позвоните на номер:</p>
+        <p class="call-number"><a id="call-link" href="tel:{{.SIPNumber}}">{{.SIPNumber}}</a></p>
+        <p class="muted">Звоните с номера <b id="call-from"></b> — он должен совпадать с номером, который вы ввели.</p>
+        <p class="muted" id="call-note">{{.CallNote}}</p>
+        <p class="muted">Ожидаем подтверждение…</p>
+        <div class="progress"><div id="call-progress" class="progress-bar"></div></div>
+        <p id="call-timer" class="muted"></p>
+        <button id="call-cancel" class="btn ghost" type="button">Отмена</button>
+      </div>
+
+      <div id="panel-sms" hidden style="display:none">
+        <p>Введите код из SMS, отправленного на <b id="sms-phone">номер</b>.</p>
+        <p id="sms-note" class="muted" hidden></p>
+        <div class="row">
+          <input id="sms-code" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="000000">
+          <button id="verify-btn" class="btn primary" type="button">Проверить</button>
+        </div>
+        <p class="muted">Не пришло? <button id="resend-btn" class="link" type="button">Отправить повторно</button> <span id="resend-timer"></span></p>
+        <p id="sms-error" class="error-text" hidden></p>
+      </div>
+
+      <div id="panel-voucher" hidden style="display:none">
+        <label>Логин или ваучер <input id="voucher-login" autocomplete="username"></label>
+        <label>Пароль <input id="voucher-password" type="password" autocomplete="current-password"></label>
+        <button id="voucher-btn" class="btn primary" type="button">Войти</button>
+        <p class="muted">Подходит логин и пароль ваучера, а также логин и пароль пользователя, созданного администратором.</p>
+        <p id="voucher-error" class="error-text" hidden></p>
+      </div>
+
+      <div id="panel-success" hidden style="display:none">
+        <p class="success-text">Доступ разрешён.</p>
+        <div id="grant-plan" class="kv"></div>
+        <p>Логин: <code id="grant-user"></code></p>
+        <p>Пароль: <code id="grant-pass"></code></p>
+        <form id="hotspot-form" method="post" hidden>
+          <label>Логин <input name="username" id="hs-username" readonly></label>
+          <label>Пароль <input name="password" id="hs-password" readonly></label>
+          <input type="hidden" name="dst" id="hs-dst">
+          <button class="btn primary" type="submit">Войти в HotSpot</button>
+        </form>
+        <input type="hidden" id="hs-login-url" value="{{.HotspotLoginURL}}">
+        <p id="hotspot-note" class="muted">Если страница открыта из HotSpot, форма входа отправится автоматически.</p>
+        <p id="hotspot-open" hidden><a id="hotspot-open-link" class="btn" target="_blank" rel="noopener">Открыть страницу входа Wi-Fi</a></p>
+        <p class="muted" id="success-close-note">Если это окно закроется, доступ уже будет активен. Вернитесь в приложение или откройте сайт заново.</p>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="coupon-box">
+        <h3>У меня есть купон</h3>
+        <div class="row">
+          <input id="coupon-code-main" placeholder="XXX-XXX-XXX">
+          <button id="coupon-main-btn" class="btn" type="button">Применить купон</button>
+        </div>
+        <p id="coupon-main-msg" class="muted"></p>
+      </div>
+      <div class="ads" id="ads-top"></div>
+      <div class="ads" id="ads-bottom"></div>
+    </section>
+  </div>
+
+  <section class="card" id="session-card" hidden style="display:none">
+    <div id="session-ad-top" hidden style="display:none">
+      <div class="ads ads-full" id="session-ad-top-list"></div>
+    </div>
+    <div id="session-ad-bottom" hidden style="display:none">
+      <div class="ads ads-full" id="session-ad-bottom-list"></div>
+    </div>
+    <div id="session-ad-plan" class="kv" hidden style="display:none"></div>
+    <div id="session-ad-actions" hidden style="display:none">
+      <button id="ad-continue" class="btn primary btn-lg btn-block" type="button">Продолжить</button>
+      <p id="ad-continue-error" class="error-text" hidden></p>
+    </div>
+
+    <div id="session-stats" hidden style="display:none">
+      <h2>Моя сессия</h2>
+      <div id="session-info" class="kv"></div>
+      <div class="session-actions">
+        <button id="session-go" class="btn primary btn-lg btn-block" type="button">Перейти в интернет</button>
+        <button id="logout-btn" class="btn ghost btn-block" type="button">Выйти</button>
+        <p id="session-open" class="muted" hidden><a id="session-open-link" target="_blank" rel="noopener">Открыть страницу входа Wi-Fi вручную</a></p>
+      </div>
+      <p id="session-error" class="error-text" hidden></p>
+      <p class="muted" id="session-close-note">Если окно авторизации закроется, доступ уже будет активен — откройте сайт заново.</p>
+      <p id="session-device-note" class="muted" hidden>Это устройство уже подключено. Тариф и срок действия показаны для текущего подключения.</p>
+      <div class="coupon-box" id="session-renew">
+        <h3>Продлить или сменить тариф</h3>
+        <div class="ended-inputs">
+          <input id="session-coupon" class="input-lg" placeholder="XXX-XXX-XXX">
+          <button id="session-coupon-btn" class="btn primary" type="button">Применить купон</button>
+          <p id="session-coupon-msg" class="muted"></p>
+        </div>
+        <div class="ended-inputs">
+          <input id="session-voucher-login" class="input-lg" placeholder="Логин или ваучер" autocomplete="username">
+          <input id="session-voucher-password" class="input-lg" type="password" placeholder="Пароль" autocomplete="current-password">
+          <button id="session-voucher-btn" class="btn primary" type="button">Войти по логину</button>
+          <p class="muted">Ваучер или пользователь, созданный администратором.</p>
+          <p id="session-voucher-msg" class="muted"></p>
+        </div>
+      </div>
+    </div>
+
+    <div id="session-ended" hidden style="display:none">
+      <p id="session-ended-reason" class="error-text"></p>
+      <div id="session-ended-plan" class="kv"></div>
+      <button id="ended-reauth-btn" class="btn primary btn-lg btn-block" type="button" hidden style="display:none">Авторизоваться заново по номеру</button>
+      <div class="ended-inputs" id="ended-reuse" hidden style="display:none">
+        <p id="ended-reuse-msg" class="muted"></p>
+        <button id="ended-reuse-btn" class="btn primary btn-lg btn-block" type="button">Продолжить</button>
+      </div>
+      <p id="ended-help">Обратитесь на ресепшен или примените купон / логин и пароль.</p>
+      <div class="ended-inputs">
+        <input id="ended-voucher-login" class="input-lg" placeholder="Логин или ваучер" autocomplete="username">
+        <input id="ended-voucher-password" class="input-lg" type="password" placeholder="Пароль" autocomplete="current-password">
+        <button id="ended-voucher-btn" class="btn primary" type="button">Войти по логину</button>
+        <p class="muted">Ваучер или пользователь, созданный администратором.</p>
+        <p id="ended-voucher-msg" class="muted"></p>
+      </div>
+      <div class="ended-inputs">
+        <input id="ended-coupon" class="input-lg" placeholder="XXX-XXX-XXX">
+        <button id="ended-coupon-btn" class="btn primary" type="button">Применить купон</button>
+        <p id="ended-coupon-msg" class="muted"></p>
+      </div>
+    </div>
+  </section>
+  </div>
+</main>
+<script>
+(function () {
+  var state = { method: '{{.DefaultMethod}}', id: null, timer: null, deadline: 0, resend: 0, tick: null, ctx: null, pendingGrant: null, adDue: false, ended: false, device: false, reuseTimer: 0, adTimer: 0, sessionTimer: 0, token: '' };
+  var tokenKey = 'hs_portal_token';
+  try { state.token = sessionStorage.getItem(tokenKey) || ''; } catch (e) {}
+  function tokenHeaders() { return state.token ? { 'X-Portal-Token': state.token } : {}; }
+  function rememberToken(j) {
+    if (!j || !j.session_token) return;
+    state.token = j.session_token;
+    try { sessionStorage.setItem(tokenKey, state.token); } catch (e) {}
+  }
+  function forgetToken() {
+    state.token = '';
+    try { sessionStorage.removeItem(tokenKey); } catch (e) {}
+  }
+  var qs = new URLSearchParams(location.search);
+  var linkLogin = qs.get('link-login-only') || qs.get('link_login_only') || qs.get('link-login') || '';
+  var storedLinkLogin = '';
+  try { storedLinkLogin = localStorage.getItem('hs_link_login') || ''; } catch (e) {}
+  if (linkLogin && /^https?:\/\//i.test(linkLogin)) {
+    try { localStorage.setItem('hs_link_login', linkLogin); } catch (e) {}
+  }
+  var configuredLinkLogin = document.getElementById('hs-login-url') ? document.getElementById('hs-login-url').value.trim() : '';
+  var dst = qs.get('dst') || '';
+  var macParam = qs.get('mac') || '';
+  var ipParam = qs.get('ip') || '';
+  var blockRandom = {{.BlockRandomMAC}};
+
+  function macVerdict(mac) {
+    var h = String(mac || '').replace(/[^0-9a-f]/gi, '');
+    if (h.length !== 12) return { valid: false, random: false };
+    var first = parseInt(h.slice(0, 2), 16);
+    if (first === 0 || first === 255 || (first & 1) !== 0) return { valid: false, random: false };
+    return { valid: true, random: (first & 2) !== 0 };
+  }
+
+  function macHelpText() {
+    var ua = (navigator.userAgent || '').toLowerCase();
+    if (/iphone|ipad|ipod/.test(ua)) {
+      return '<p><b>iPhone / iPad:</b></p><ol class="steps">' +
+        '<li>Откройте «Настройки» → «Wi-Fi».</li>' +
+        '<li>Нажмите ⓘ справа от этой сети.</li>' +
+        '<li>Выключите «Частный адрес Wi-Fi».</li>' +
+        '<li>Забудьте сеть и подключитесь снова.</li></ol>';
+    }
+    if (/android/.test(ua)) {
+      return '<p><b>Android:</b></p><ol class="steps">' +
+        '<li>Откройте «Настройки» → «Сеть и интернет» → «Wi-Fi».</li>' +
+        '<li>Нажмите на эту сеть или шестерёнку рядом с ней.</li>' +
+        '<li>Найдите «Приватность» / «Конфиденциальность».</li>' +
+        '<li>Выберите «Использовать MAC-адрес устройства».</li>' +
+        '<li>На Samsung: «Дополнительно» → «MAC-адрес» → «MAC-адрес телефона».</li>' +
+        '<li>Забудьте сеть и подключитесь снова.</li></ol>';
+    }
+    return '<p>Откройте настройки Wi-Fi на устройстве, выберите эту сеть и отключите «Частный/случайный MAC-адрес». Затем забудьте сеть и подключитесь заново.</p>';
+  }
+
+  (function checkRandomMAC() {
+    if (!blockRandom) return;
+    // Only enforce the MAC check when the page was opened from HotSpot. A
+    // direct visit has no MAC in the URL and must still show the coupon
+    // and voucher forms.
+    if (!macParam && !linkLogin) return;
+    var v = macVerdict(macParam);
+    var bad = !macParam || !v.valid || v.random;
+    if (!bad) return;
+    var card = $('auth-card');
+    var warn = $('mac-warning');
+    if (card) hide('auth-card');
+    if (warn) {
+      show('mac-warning');
+      $('mac-help').innerHTML = macHelpText();
+    }
+  })();
+
+  function $(id) { return document.getElementById(id); }
+  function show(id) { var e = $(id); if (!e) return; e.hidden = false; e.style.display = ''; }
+  function hide(id) { var e = $(id); if (!e) return; e.hidden = true; e.style.display = 'none'; }
+  function err(id, msg) { var e = $(id); if (!msg) { e.hidden = true; return; } e.textContent = msg; e.hidden = false; if (/тариф|трафик|plan/i.test(msg)) { var p = $('plans'); if (p) p.scrollIntoView({ behavior: 'smooth', block: 'center' }); } }
+  function fmt(sec) { sec = Math.max(0, Math.floor(sec)); return Math.floor(sec/60) + ':' + ('0' + (sec%60)).slice(-2); }
+
+  var phoneInput = $('phone');
+  function formatRUPhone(value) {
+    var d = String(value || '').replace(/\D/g, '');
+    if (d.charAt(0) === '8') d = '7' + d.slice(1);
+    if (d && d.charAt(0) !== '7' && d.length <= 10) d = '7' + d;
+    d = d.slice(0, 11);
+    if (!d) return '';
+    var out = '+7';
+    if (d.length > 1) out += ' (' + d.slice(1, 4);
+    if (d.length >= 5) out += ') ' + d.slice(4, 7);
+    if (d.length >= 8) out += '-' + d.slice(7, 9);
+    if (d.length >= 10) out += '-' + d.slice(9, 11);
+    return out;
+  }
+  phoneInput.addEventListener('input', function () {
+    phoneInput.value = formatRUPhone(phoneInput.value);
+  });
+
+  function setMethod(m) {
+    state.method = m;
+    Array.prototype.forEach.call(document.querySelectorAll('.auth-method'), function (t) {
+      t.classList.toggle('active', t.getAttribute('data-method') === m);
+    });
+    hide('panel-call'); hide('panel-sms'); hide('panel-voucher'); hide('panel-phone'); hide('panel-success'); hide('panel-manual');
+    if (m === 'voucher') show('panel-voucher'); else show('panel-phone');
+    err('auth-error', ''); err('sms-error', ''); err('voucher-error', '');
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('.auth-method'), function (t) {
+    t.addEventListener('click', function () { setMethod(t.getAttribute('data-method')); });
+  });
+  setMethod(state.method);
+
+  function apiRaw(path, opts) {
+    opts = opts || {};
+    opts.credentials = 'same-origin';
+    var headers = {};
+    if (opts.headers) {
+      Object.keys(opts.headers).forEach(function (k) { headers[k] = opts.headers[k]; });
+    }
+    var extra = tokenHeaders();
+    Object.keys(extra).forEach(function (k) { headers[k] = extra[k]; });
+    opts.headers = headers;
+    return fetch(path, opts).then(function (r) {
+      return r.text().then(function (text) {
+        var j = {};
+        try { j = text ? JSON.parse(text) : {}; } catch (e) { j = {}; }
+        rememberToken(j);
+        if (!r.ok) {
+          var msg = (j.error && j.error.message) || ('HTTP ' + r.status);
+          var e = new Error(msg);
+          e.status = r.status;
+          throw e;
+        }
+        return j;
+      });
+    });
+  }
+
+  function api(path, body) {
+    return apiRaw(path, {
+      method: 'POST', credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body || {})
+    });
+  }
+
+  // Some proxies and antivirus filters reject POST requests that carry a
+  // cookie while letting GET through. These endpoints are idempotent, so a
+  // failed POST is retried as GET.
+  function apiRetryGet(path, body) {
+    return api(path, body).catch(function (e) {
+      if (!e.status || e.status === 502 || e.status === 503 || e.status === 504) {
+        return apiRaw(path, { method: 'GET', credentials: 'same-origin' });
+      }
+      throw e;
+    });
+  }
+
+  function hotspotLink() {
+    var v = String(linkLogin || storedLinkLogin || configuredLinkLogin || '').trim();
+    if (!/^https?:\/\//i.test(v)) return '';
+    return v;
+  }
+
+  function showManualLogin(grant) {
+    show('auth-view');
+    hide('session-card');
+    hide('device-card');
+    show('hero');
+    $('hero-title').textContent = 'Доступ выдан';
+    $('hero-lead').textContent = 'Введите эти логин и пароль на странице подключения Wi-Fi.';
+    var card = $('auth-card');
+    if (card) { card.hidden = false; card.style.display = ''; }
+    hide('panel-phone'); hide('panel-call'); hide('panel-sms'); hide('panel-voucher'); hide('panel-manual');
+    show('panel-success');
+    renderGrantPlan();
+    $('grant-user').textContent = grant.username;
+    $('grant-pass').textContent = grant.password;
+    // The HotSpot login URL is unknown on a directly opened page, so do not
+    // show a submit button that would post back to the portal itself.
+    $('hotspot-form').hidden = true;
+    $('hotspot-note').textContent = 'Страница открыта не через Wi-Fi HotSpot, поэтому автоматический вход невозможен. Введите эти логин и пароль на странице подключения Wi-Fi.';
+    var open = $('hotspot-open');
+    var link = hotspotLink();
+    if (open && link) {
+      $('hotspot-open-link').href = link;
+      show('hotspot-open');
+    } else if (open) {
+      hide('hotspot-open');
+    }
+  }
+
+  function goOnline(grant, redirect) {
+    if (!grant) return;
+    var target = redirect || state.redirect || '';
+    var action = hotspotLink();
+    $('hs-username').value = grant.username;
+    $('hs-password').value = grant.password;
+    $('hs-dst').value = target || dst;
+    var form = $('hotspot-form');
+    form.action = action;
+    if (action) {
+      form.submit();
+      return;
+    }
+    showManualLogin(grant);
+  }
+
+  function success(grant, redirect) {
+    if (!grant) return;
+    var action = hotspotLink();
+    if (!action) {
+      showManualLogin(grant);
+      return;
+    }
+    var target = redirect || state.redirect || '';
+    $('grant-user').textContent = grant.username;
+    $('grant-pass').textContent = grant.password;
+    $('hs-username').value = grant.username;
+    $('hs-password').value = grant.password;
+    $('hs-dst').value = target || dst;
+    var form = $('hotspot-form');
+    form.action = action;
+    hide('session-card');
+    hide('device-card');
+    show('auth-view');
+    hide('panel-phone'); hide('panel-call'); hide('panel-sms'); hide('panel-voucher'); hide('panel-manual');
+    show('panel-success');
+    form.hidden = false;
+    form.submit();
+  }
+
+  function handleGrant(j) {
+    if (!j) return;
+    try { sessionStorage.removeItem('hs_logged_out'); } catch (e) {}
+    rememberToken(j);
+    if (j.ended) {
+      loadSession();
+      return;
+    }
+    if (j.ad_due) {
+      state.pendingGrant = j.grant || null;
+      state.adDue = true;
+      loadSession();
+      return;
+    }
+    if (j.grant) success(j.grant, j.redirect_url);
+  }
+
+  function renderAdList(list, el) {
+    el.innerHTML = '';
+    list.forEach(function (a) {
+      var d = document.createElement('a');
+      d.className = 'ad';
+      d.href = a.id ? ('/api/v1/ads/click/' + a.id) : (a.target_url || '#');
+      d.target = '_blank'; d.rel = 'noopener';
+      d.innerHTML = (a.image_url ? '<img src="' + a.image_url + '" alt="">' : '') +
+        '<b>' + (a.title || '') + '</b><span>' + (a.text || '') + '</span>';
+      el.appendChild(d);
+    });
+  }
+
+  function showAdSlots(withPlaceholder) {
+    var top = state.ctx ? (state.ctx.ads_top || []) : [];
+    var bottom = state.ctx ? (state.ctx.ads_bottom || []) : [];
+    var has = top.length + bottom.length > 0;
+    if (top.length) {
+      show('session-ad-top');
+      renderAdList(top, $('session-ad-top-list'));
+    } else {
+      hide('session-ad-top');
+    }
+    if (bottom.length) {
+      show('session-ad-bottom');
+      renderAdList(bottom, $('session-ad-bottom-list'));
+    } else {
+      hide('session-ad-bottom');
+    }
+    if (!has && withPlaceholder) {
+      $('session-ad-top').hidden = true;
+      $('session-ad-bottom').hidden = true;
+      $('session-ad-top-list').innerHTML = '<p class="muted">Нажмите «Продолжить».</p>';
+      show('session-ad-top');
+    }
+  }
+
+  function renderSessionAds() {
+    showAdSlots(true);
+    if (state.session) {
+      fillKV('session-ad-plan', planTermsRows(state.session));
+      show('session-ad-plan');
+    }
+    var btn = $('ad-continue');
+    if (state.adTimer) { clearTimeout(state.adTimer); state.adTimer = 0; }
+    if (!state.ctx) {
+      // The ad content is still loading. The confirmation is idempotent and
+      // must work on the first tap even if the banner is slow.
+      $('session-ad-top-list').innerHTML = '<p class="muted">Загрузка…</p>';
+      show('session-ad-top');
+      hide('session-ad-bottom');
+    }
+    btn.disabled = false;
+    show('session-ad-actions');
+  }
+
+  function poll(id) {
+    fetch('/api/v1/auth/status/' + encodeURIComponent(id), { credentials: 'same-origin', headers: tokenHeaders() })
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        rememberToken(j);
+        if (j.status === 'verified' && (j.grant || j.ad_due)) { stopTimers(); handleGrant(j); return; }
+        if (j.status === 'expired' || j.status === 'failed' || j.status === 'cancelled') {
+          stopTimers();
+          var box = state.method === 'call' ? 'auth-error' : (state.method === 'manual' ? 'manual-error' : 'sms-error');
+          err(box, 'Запрос истёк или отклонён. Попробуйте ещё раз.');
+          return;
+        }
+        state.timer = setTimeout(function () { poll(id); }, 2000);
+      })
+      .catch(function () { state.timer = setTimeout(function () { poll(id); }, 4000); });
+  }
+
+  function stopTimers() {
+    if (state.timer) { clearTimeout(state.timer); state.timer = null; }
+    if (state.tick) { clearInterval(state.tick); state.tick = null; }
+  }
+
+  $('start-btn').addEventListener('click', function () {
+    err('auth-error', '');
+    if (!$('consent').checked) { err('auth-error', 'Подтвердите согласие на обработку номера.'); return; }
+    var phone = $('phone').value.trim();
+    if (!phone) { err('auth-error', 'Введите номер телефона.'); return; }
+    api('/api/v1/auth/start', { phone: phone, method: state.method, consent: true, link_login: linkLogin, mac: macParam, ip: ipParam })
+      .then(function (j) {
+        state.id = j.request_id;
+        if (j.method === 'call') {
+          hide('panel-phone'); show('panel-call');
+          $('call-from').textContent = formatRUPhone(phone) || phone;
+          if (j.sip_number) {
+            $('call-link').textContent = j.sip_number;
+            $('call-link').href = 'tel:' + j.sip_number.replace(/[^+0-9]/g, '');
+          }
+          if (j.call_note) { $('call-note').textContent = j.call_note; }
+          state.deadline = Date.now() + (j.expires_in || 120) * 1000;
+          state.tick = setInterval(function () {
+            var left = (state.deadline - Date.now()) / 1000;
+            $('call-timer').textContent = 'Осталось ' + fmt(left);
+            $('call-progress').style.width = Math.max(0, Math.min(100, left / ((j.expires_in || 120)) * 100)) + '%';
+            if (left <= 0) stopTimers();
+          }, 1000);
+        } else {
+          hide('panel-phone'); show('panel-sms');
+          $('sms-phone').textContent = phone;
+          var note = $('sms-note');
+          if (j.sms_sent === false) {
+            note.hidden = false;
+            note.textContent = 'SMS-шлюз не настроен. Код можно получить у администратора.';
+          } else {
+            note.hidden = true;
+            note.textContent = '';
+          }
+          state.deadline = Date.now() + (j.expires_in || 300) * 1000;
+          state.resend = Date.now() + (j.resend_after || 60) * 1000;
+        }
+        poll(j.request_id);
+      })
+      .catch(function (e) { err('auth-error', e.message); });
+  });
+
+  $('call-cancel').addEventListener('click', function () { stopTimers(); setMethod(state.method); });
+
+  $('manual-btn').addEventListener('click', function () {
+    err('auth-error', ''); err('manual-error', '');
+    if (!$('consent').checked) { err('auth-error', 'Подтвердите согласие на обработку номера.'); return; }
+    var phone = $('phone').value.trim();
+    if (!phone) { err('auth-error', 'Введите номер телефона.'); return; }
+    state.method = 'manual';
+    api('/api/v1/auth/start', { phone: phone, method: 'manual', consent: true, link_login: linkLogin, mac: macParam, ip: ipParam })
+      .then(function (j) {
+        state.id = j.request_id;
+        state.deadline = Date.now() + (j.expires_in || 900) * 1000;
+        hide('panel-phone'); hide('panel-call'); hide('panel-sms'); hide('panel-voucher'); hide('panel-success');
+        show('panel-manual');
+        state.tick = setInterval(function () {
+          var left = (state.deadline - Date.now()) / 1000;
+          $('manual-timer').textContent = left > 0 ? ('Заявка действует ещё ' + fmt(left)) : 'Срок заявки истёк';
+          if (left <= 0) stopTimers();
+        }, 1000);
+        poll(j.request_id);
+      })
+      .catch(function (e) { err('auth-error', e.message); });
+  });
+
+  $('manual-cancel').addEventListener('click', function () {
+    stopTimers();
+    hide('panel-manual');
+    show('panel-phone');
+  });
+
+  $('verify-btn').addEventListener('click', function () {
+    err('sms-error', '');
+    api('/api/v1/auth/verify', { request_id: state.id, code: $('sms-code').value.trim() })
+      .then(function (j) { stopTimers(); handleGrant(j); })
+      .catch(function (e) {
+        err('sms-error', e.message);
+        if (e.message.indexOf('попыт') >= 0 || /attempt/i.test(e.message)) stopTimers();
+      });
+  });
+
+  $('resend-btn').addEventListener('click', function () {
+    if (Date.now() < state.resend) return;
+    api('/api/v1/auth/resend', { request_id: state.id })
+      .then(function (j) {
+        state.deadline = Date.now() + j.expires_in * 1000;
+        state.resend = Date.now() + (j.resend_after || 60) * 1000;
+        var note = $('sms-note');
+        if (j.sms_sent === false) {
+          note.hidden = false;
+          note.textContent = 'SMS-шлюз не настроен. Код можно получить у администратора.';
+        }
+      })
+      .catch(function (e) { err('sms-error', e.message); });
+  });
+  setInterval(function () {
+    var left = (state.resend - Date.now()) / 1000;
+    $('resend-timer').textContent = left > 0 ? '(через ' + Math.ceil(left) + ' с)' : '';
+  }, 1000);
+
+  $('voucher-btn').addEventListener('click', function () {
+    err('voucher-error', '');
+    api('/api/v1/auth/voucher', { login: $('voucher-login').value.trim(), password: $('voucher-password').value, mac: macParam })
+      .then(function (j) { handleGrant(j); })
+      .catch(function (e) { err('voucher-error', e.message); });
+  });
+
+  function bytes(v) {
+    if (!v) return 'без лимита';
+    var u = ['Б','КБ','МБ','ГБ','ТБ'], i = 0;
+    while (v >= 1024 && i < u.length - 1) { v /= 1024; i++; }
+    return (i ? v.toFixed(1) : v) + ' ' + u[i];
+  }
+  function trafficText(v) {
+    if (!v) return 'без лимита';
+    var units = [['Тб', 1099511627776], ['Гб', 1073741824], ['Мб', 1048576], ['Кб', 1024]];
+    for (var i = 0; i < units.length; i++) {
+      if (v >= units[i][1]) {
+        var n = v / units[i][1];
+        return (n % 1 ? n.toFixed(1) : n.toFixed(0)) + ' ' + units[i][0];
+      }
+    }
+    return v + ' Б';
+  }
+  function dataSize(v) {
+    if (!v) return '0 Б';
+    var u = ['Б','Кб','Мб','Гб','Тб'], i = 0;
+    while (v >= 1024 && i < u.length - 1) { v /= 1024; i++; }
+    return (i ? v.toFixed(1) : v) + ' ' + u[i];
+  }
+  function dateTime(ts) {
+    if (!ts) return '';
+    var d = new Date(ts * 1000);
+    return d.toLocaleString(window.hsLang === 'en' ? 'en-GB' : 'ru-RU', {day:'2-digit', month:'2-digit', year:'numeric', hour:'2-digit', minute:'2-digit'});
+  }
+  function trafficLeftText(s) {
+    if (s.traffic_unknown) return '—';
+    if (s.traffic_unlimited) return 'без лимита';
+    if (s.traffic_exhausted) return 'исчерпан';
+    if (s.traffic_left === null || s.traffic_left === undefined || isNaN(s.traffic_left)) return '—';
+    return dataSize(s.traffic_left);
+  }
+  function leftDurationText(sec) {
+    if (sec === null || sec === undefined || isNaN(sec)) return '—';
+    if (sec <= 0) return '0 мин';
+    if (sec < 60) return Math.floor(sec) + ' с';
+    return dur(sec);
+  }
+  function rateText(kbps) {
+    if (!kbps) return '';
+    if (kbps >= 1024 && kbps % 1024 === 0) {
+      return (kbps / 1024) + ' Мбит/с';
+    }
+    if (kbps >= 1000) {
+      var m = kbps / 1000;
+      return (m % 1 ? m.toFixed(1) : m.toFixed(0)) + ' Мбит/с';
+    }
+    return kbps + ' Кбит/с';
+  }
+  function dur(sec) {
+    if (!sec) return 'без ограничения';
+    var d = Math.floor(sec / 86400), h = Math.floor(sec % 86400 / 3600), m = Math.floor(sec % 3600 / 60);
+    if (d) return d + ' д ' + h + ' ч';
+    if (h) return h + ' ч ' + m + ' мин';
+    return m + ' мин';
+  }
+
+  fetch('/api/v1/portal/context', { credentials: 'same-origin', headers: tokenHeaders() })
+    .then(function (r) { return r.json(); })
+    .then(function (ctx) {
+      state.ctx = ctx;
+      function ads(slot, el) {
+        (slot || []).forEach(function (a) {
+          var d = document.createElement('a');
+          d.className = 'ad'; d.href = a.id ? ('/api/v1/ads/click/' + a.id) : (a.target_url || '#'); d.target = '_blank'; d.rel = 'noopener';
+          d.innerHTML = '<b>' + (a.title || '') + '</b><span>' + (a.text || '') + '</span>' +
+            (a.image_url ? '<img src="' + a.image_url + '" alt="" loading="lazy">' : '');
+          el.appendChild(d);
+        });
+      }
+      ads(ctx.ads_top, $('ads-top')); ads(ctx.ads_bottom, $('ads-bottom'));
+      if (state.adDue && !state.ended && !$('session-card').hidden) renderSessionAds();
+      else if (state.ended && !$('session-card').hidden && state.session && !state.session.ad_exempt) showAdSlots(false);
+    })
+    .catch(function () {
+      if (state.adDue && !state.ended && !$('session-card').hidden) {
+        $('ad-continue').disabled = false;
+        $('session-ad-top-list').innerHTML = '<p class="muted">Нажмите «Продолжить».</p>';
+        show('session-ad-top');
+      }
+    });
+
+  function planLimitText(size, down, unlimitedText) {
+    var sizeText = size ? trafficText(size) : unlimitedText;
+    var speed = down ? rateText(down) : '';
+    return speed ? (sizeText + ' · ' + speed) : sizeText;
+  }
+  function endReasonText(reason) {
+    if (reason === 'traffic') return 'Закончился основной трафик по тарифу.';
+    if (reason === 'post_limit') return 'Закончился трафик после лимита.';
+    if (reason === 'time') return 'Закончилось время действия тарифа.';
+    return 'Доступ по тарифу закончился.';
+  }
+  function reuseText(min) {
+    if (!min) return '';
+    if (min >= 1440 && min % 1440 === 0) return (min / 1440) + ' сут';
+    if (min >= 60 && min % 60 === 0) return (min / 60) + ' ч';
+    return min + ' мин';
+  }
+  function planTermsRows(s) {
+    var speed = s.plan_speed_down_kbps || s.speed_down_kbps;
+    var rows = [
+      ['Тариф', s.plan_name || '—'],
+      ['Время', s.plan_duration_sec ? dur(s.plan_duration_sec) : 'без ограничения'],
+      ['Трафик', planLimitText(s.traffic_bytes, speed, 'без лимита')],
+      ['После лимита', s.has_throttle
+        ? planLimitText(s.throttle_bytes, s.throttle_down_kbps, 'без ограничения')
+        : 'отключение']
+    ];
+    if (s.reuse_interval_minutes > 0) {
+      rows.push(['Повторная выдача', 'через ' + reuseText(s.reuse_interval_minutes) + ' после окончания']);
+    }
+    if (s.next_reset_at) rows.push(['Обновление трафика', dateTime(s.next_reset_at)]);
+    return rows;
+  }
+  function fillKV(id, rows) {
+    var box = $(id); if (!box) return;
+    box.innerHTML = '';
+    rows.forEach(function (r) {
+      var d = document.createElement('div');
+      d.innerHTML = '<span>' + r[0] + '</span><b>' + r[1] + '</b>';
+      box.appendChild(d);
+    });
+  }
+  function checkDevice() {
+    if (!macParam) return;
+    try { if (sessionStorage.getItem('hs_logged_out') === '1') return; } catch (e) {}
+    fetch('/api/v1/session/device?mac=' + encodeURIComponent(macParam) + '&ip=' + encodeURIComponent(ipParam),
+      { credentials: 'same-origin', headers: tokenHeaders() })
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        if (!j || !j.found || !j.session) return;
+        hide('auth-view');
+        show('device-card');
+        show('hero');
+        $('hero-title').textContent = 'Подтвердите вход';
+        $('hero-lead').textContent = 'Это устройство уже авторизовано. Проверьте тариф и нажмите «Подтвердить вход».';
+        fillKV('device-plan', planTermsRows(j.session));
+      })
+      .catch(function () {});
+  }
+
+  $('device-confirm-btn').addEventListener('click', function () {
+    var btn = this;
+    btn.disabled = true;
+    err('device-error', '');
+    api('/api/v1/session/device/confirm', { mac: macParam, ip: ipParam })
+      .then(function (j) {
+        btn.disabled = false;
+        handleGrant(j);
+      })
+      .catch(function (e) {
+        btn.disabled = false;
+        err('device-error', e.message);
+      });
+  });
+
+  $('device-other-btn').addEventListener('click', function () {
+    hide('device-card');
+    show('auth-view');
+    show('hero');
+    $('hero-title').textContent = 'Подключение к Wi-Fi';
+    $('hero-lead').textContent = 'Подтвердите номер телефона или войдите по логину и паролю.';
+  });
+
+  function renderGrantPlan() {
+    fetch('/api/v1/session/status', { credentials: 'same-origin', headers: tokenHeaders() })
+      .then(function (r) { if (!r.ok) throw new Error(); return r.json(); })
+      .then(function (j) { rememberToken(j); fillKV('grant-plan', planTermsRows(j.session || {})); })
+      .catch(function () {});
+  }
+  function loadSession() {
+    if (state.reuseTimer) { clearTimeout(state.reuseTimer); state.reuseTimer = 0; }
+    if (state.sessionTimer) { clearTimeout(state.sessionTimer); state.sessionTimer = 0; }
+    fetch('/api/v1/session/status', { credentials: 'same-origin', headers: tokenHeaders() })
+      .then(function (r) { if (!r.ok) throw new Error(); return r.json(); })
+      .then(function (j) {
+        rememberToken(j);
+        show('session-card');
+        hide('auth-view');
+        hide('device-card');
+        hide('mac-warning');
+        var s = j.session || {}, g = j.grant || {};
+        state.session = s;
+        state.device = !!j.device;
+        state.redirect = j.redirect_url || state.redirect;
+        if (g.username && g.password) { state.credentials = g; }
+        state.adDue = !!s.ad_due;
+        var ended = !!s.ended;
+        state.ended = ended;
+        if (state.adDue && !ended) {
+          hide('session-stats');
+          hide('session-ended');
+          renderSessionAds();
+          window.scrollTo(0, 0);
+          hide('hero');
+          return;
+        }
+        hide('session-ad-top'); hide('session-ad-bottom'); hide('session-ad-actions'); hide('session-ad-plan');
+        if (ended) {
+          hide('session-stats');
+          show('hero');
+          state.adDue = false;
+          if (!s.ad_exempt) showAdSlots(false);
+          show('session-ended');
+          var reuseAt = s.can_reuse ? (s.next_use_at || 0) * 1000 : 0;
+          var reuseReady = !!s.can_reuse && (!reuseAt || reuseAt <= Date.now());
+          if (s.can_reuse) {
+            hide('session-ended-reason');
+            fillKV('session-ended-plan', planTermsRows(s));
+            show('ended-reuse');
+            hide('ended-help');
+            hide('ended-reauth-btn');
+            if (reuseReady) {
+              $('hero-title').textContent = 'Тариф можно получить снова';
+              $('hero-lead').textContent = 'Нажмите «Продолжить», чтобы получить тариф на тех же условиях.';
+              $('ended-reuse-btn').disabled = false;
+              $('ended-reuse-msg').textContent = '';
+            } else {
+              $('hero-title').textContent = 'Доступ закончился';
+              $('hero-lead').textContent = 'Тариф можно будет получить снова.';
+              $('ended-reuse-btn').disabled = true;
+              $('ended-reuse-msg').textContent = 'Следующее подключение: ' + dateTime(s.next_use_at);
+              state.reuseTimer = setTimeout(function () { loadSession(); },
+                Math.min(reuseAt - Date.now() + 1000, 2147483000));
+            }
+          } else {
+            show('session-ended-reason');
+            $('session-ended-reason').textContent = endReasonText(s.end_reason);
+            $('hero-title').textContent = 'Доступ закончился';
+            $('hero-lead').textContent = 'Тариф исчерпан. Обратитесь на ресепшен или примените купон / ваучер.';
+            var rows = [
+              ['Тариф', s.plan_name || '—'],
+              ['До лимита', planLimitText(s.traffic_bytes, s.plan_speed_down_kbps || s.speed_down_kbps, 'без лимита')],
+              ['После лимита', s.has_throttle
+                ? planLimitText(s.throttle_bytes, s.throttle_down_kbps, 'без ограничения')
+                : 'отключение'],
+              ['Время тарифа', s.plan_duration_sec ? dur(s.plan_duration_sec) : 'без ограничения'],
+              ['Осталось времени', leftDurationText(s.remaining_sec || 0)],
+              ['Осталось трафика', trafficLeftText(s)]
+            ];
+            if (s.next_reset_at) rows.push(['Обновление трафика', dateTime(s.next_reset_at)]);
+            fillKV('session-ended-plan', rows);
+            hide('ended-reuse');
+            if (!s.deny_reauth) {
+              $('hero-lead').textContent = 'Тариф закончился. Авторизуйтесь заново по номеру.';
+              show('ended-reauth-btn');
+              hide('ended-help');
+            } else {
+              hide('ended-reauth-btn');
+              show('ended-help');
+            }
+          }
+          return;
+        }
+        hide('session-ended');
+        show('session-stats');
+        var loginLink = hotspotLink();
+        if (loginLink) {
+          $('session-open-link').href = loginLink;
+          show('session-open');
+        } else {
+          hide('session-open');
+        }
+        if (state.device) {
+          hide('session-go');
+          show('session-device-note');
+        } else {
+          show('session-go');
+          hide('session-device-note');
+        }
+        show('hero');
+        $('hero-title').textContent = 'Ваша сессия';
+        $('hero-lead').textContent = 'Доступ активен. Ниже — остаток времени и трафика.';
+        var kv = $('session-info'); kv.innerHTML = '';
+        function add(k, v) { var d = document.createElement('div'); d.innerHTML = '<span>' + k + '</span><b>' + v + '</b>'; kv.appendChild(d); }
+        add('Логин', g.username || '—');
+        add('Тариф', s.plan_name || '—');
+        add('До лимита', planLimitText(s.traffic_bytes, s.plan_speed_down_kbps || s.speed_down_kbps, 'без лимита'));
+        add('После лимита', s.has_throttle
+          ? planLimitText(s.throttle_bytes, s.throttle_down_kbps, 'без ограничения')
+          : 'отключение');
+        if (s.reuse_interval_minutes > 0) {
+          add('Повторная выдача', 'через ' + reuseText(s.reuse_interval_minutes) + ' после окончания');
+        }
+        add('Скорость сейчас', (rateText(s.speed_down_kbps) || '—') + (s.throttled ? ' (после лимита)' : ''));
+        add('Осталось времени', leftDurationText(s.remaining_sec || 0));
+        var traffic = trafficLeftText(s);
+        add('Осталось трафика', traffic);
+        if (s.expires_at) add('Действует до', dateTime(s.expires_at));
+        if (s.next_reset_at) add('Обновление трафика', dateTime(s.next_reset_at));
+        if (s.traffic_exhausted && s.has_throttle) {
+          add('Состояние', 'основной трафик исчерпан, далее — после лимита');
+        } else if (s.throttled) {
+          add('Состояние', 'работает режим после лимита');
+        }
+        add('Потрачено сегодня', dataSize(s.used_today || 0));
+        state.sessionTimer = setTimeout(function () { loadSession(); }, 30000);
+      })
+      .catch(function () {
+        hide('session-card');
+        show('auth-view');
+        show('hero');
+        $('hero-title').textContent = 'Подключение к Wi-Fi';
+        $('hero-lead').textContent = 'Подтвердите номер телефона или войдите по логину и паролю.';
+        checkDevice();
+      });
+  }
+  loadSession();
+  window.addEventListener('pageshow', function (e) { if (e.persisted) loadSession(); });
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) loadSession(); });
+
+  $('coupon-main-btn').addEventListener('click', function () {
+    var phone = $('phone').value.trim();
+    var code = $('coupon-code-main').value.trim();
+    if (!phone) { $('coupon-main-msg').textContent = 'Сначала введите номер телефона.'; return; }
+    if (!code) { $('coupon-main-msg').textContent = 'Введите код купона.'; return; }
+    api('/api/v1/coupon/redeem-phone', { phone: phone, code: code, mac: macParam })
+      .then(function (j) {
+        $('coupon-main-msg').textContent = 'Купон применён: ' + (j.result || 'ok');
+        if (j.grant) { handleGrant(j); } else { loadSession(); }
+      })
+      .catch(function (e) { $('coupon-main-msg').textContent = e.message; });
+  });
+
+  $('logout-btn').addEventListener('click', function () {
+    err('session-error', '');
+    var btn = this;
+    btn.disabled = true;
+    apiRetryGet('/api/v1/session/logout', {})
+      .then(function () {
+        try { sessionStorage.setItem('hs_logged_out', '1'); } catch (e) {}
+        forgetToken();
+        location.reload();
+      })
+      .catch(function (e) {
+        btn.disabled = false;
+        err('session-error', e.message);
+      });
+  });
+  $('session-coupon-btn').addEventListener('click', function () {
+    var code = $('session-coupon').value.trim();
+    if (!code) { $('session-coupon-msg').textContent = 'Введите код купона.'; return; }
+    $('session-coupon-msg').textContent = '';
+    api('/api/v1/coupon/redeem', { code: code })
+      .then(function (j) { $('session-coupon-msg').textContent = 'Купон применён: ' + (j.result || 'ok'); loadSession(); })
+      .catch(function (e) { $('session-coupon-msg').textContent = e.message; });
+  });
+  $('session-voucher-btn').addEventListener('click', function () {
+    var login = $('session-voucher-login').value.trim();
+    var pass = $('session-voucher-password').value;
+    if (!login || !pass) { $('session-voucher-msg').textContent = 'Введите логин и пароль.'; return; }
+    $('session-voucher-msg').textContent = '';
+    api('/api/v1/auth/voucher', { login: login, password: pass, mac: macParam })
+      .then(function (j) { handleGrant(j); })
+      .catch(function (e) { $('session-voucher-msg').textContent = e.message; });
+  });
+  $('ended-coupon-btn').addEventListener('click', function () {
+    var code = $('ended-coupon').value.trim();
+    if (!code) { $('ended-coupon-msg').textContent = 'Введите код купона.'; return; }
+    $('ended-coupon-msg').textContent = '';
+    api('/api/v1/coupon/redeem', { code: code })
+      .then(function (j) { $('ended-coupon-msg').textContent = 'Купон применён: ' + (j.result || 'ok'); loadSession(); })
+      .catch(function (e) { $('ended-coupon-msg').textContent = e.message; });
+  });
+  $('ended-voucher-btn').addEventListener('click', function () {
+    var login = $('ended-voucher-login').value.trim();
+    var pass = $('ended-voucher-password').value;
+    if (!login || !pass) { $('ended-voucher-msg').textContent = 'Введите логин и пароль.'; return; }
+    $('ended-voucher-msg').textContent = '';
+    api('/api/v1/auth/voucher', { login: login, password: pass, mac: macParam })
+      .then(function (j) { handleGrant(j); })
+      .catch(function (e) { $('ended-voucher-msg').textContent = e.message; });
+  });
+  $('ended-reauth-btn').addEventListener('click', function () {
+    var btn = this;
+    if (btn.disabled) return;
+    btn.disabled = true;
+    apiRetryGet('/api/v1/session/logout', {})
+      .then(function () {
+        forgetToken();
+        location.reload();
+      })
+      .catch(function (e) {
+        $('session-ended-reason').textContent = e.message;
+        btn.disabled = false;
+      });
+  });
+  $('ended-reuse-btn').addEventListener('click', function () {
+    $('ended-reuse-msg').textContent = '';
+    api('/api/v1/session/restart', {})
+      .then(function (j) { handleGrant(j); })
+      .catch(function (e) { $('ended-reuse-msg').textContent = e.message; });
+  });
+  $('ad-continue').addEventListener('click', function () {
+    err('ad-continue-error', '');
+    var btn = this;
+    if (btn.disabled) return;
+    btn.disabled = true;
+    // The endpoint is idempotent and proxies often reject POST requests that
+    // carry cookies, so confirm with a plain GET.
+    apiRaw('/api/v1/ads/confirm', { method: 'GET', credentials: 'same-origin' })
+      .then(function (j) {
+        if (!j || !j.grant) {
+          btn.disabled = false;
+          err('ad-continue-error', 'Не удалось продолжить. Нажмите «Продолжить» ещё раз.');
+          return;
+        }
+        state.credentials = j.grant;
+        state.redirect = j.redirect_url || state.redirect;
+        state.adDue = false;
+        // Reload the session so the remaining time, traffic and speed are
+        // filled immediately after the ad.
+        loadSession();
+      })
+      .catch(function (e) {
+        btn.disabled = false;
+        err('ad-continue-error', e.message);
+      });
+  });
+  $('session-go').addEventListener('click', function () {
+    err('session-error', '');
+    apiRetryGet('/api/v1/session/continue', {})
+      .then(function (j) {
+        if (j.ended) {
+          loadSession();
+          return;
+        }
+        if (j.ad_due) {
+          state.adDue = true;
+          hide('session-stats');
+          renderSessionAds();
+          return;
+        }
+        state.credentials = j.grant;
+        state.redirect = j.redirect_url || state.redirect;
+        goOnline(j.grant, j.redirect_url || state.redirect);
+      })
+      .catch(function (e) {
+        if (e.status === 401) {
+          loadSession();
+          return;
+        }
+        err('session-error', e.message);
+      });
+  });
+
+  // Direct link from a printed voucher QR: prefill and optionally sign in.
+  (function () {
+    var params = new URLSearchParams(location.search);
+    var login = params.get('voucher') || '';
+    var pass = params.get('vpass') || '';
+    if (!login || !pass) return;
+    setMethod('voucher');
+    $('voucher-login').value = login;
+    $('voucher-password').value = pass;
+    if (params.get('auto') === '1') {
+      try { history.replaceState(null, '', location.pathname + location.hash); } catch (e) {}
+      $('voucher-btn').click();
+    }
+  })();
+})();
+</script>
+{{template "foot" .}}
+
+{{end}}

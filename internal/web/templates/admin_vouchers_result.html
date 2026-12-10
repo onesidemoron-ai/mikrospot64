@@ -1,0 +1,23 @@
+{{define "page"}}{{template "head" .}}
+{{template "admin_header" .}}
+<main class="container">
+  <h1>Ваучеры созданы</h1>
+  <section class="card">
+    <p>Тариф <b>{{.Plan.Name}}</b>. Пароли показываются один раз — распечатайте карточки или сохраните данные.</p>
+    {{if .Expires}}<p class="muted">Действительны до {{ts .Expires}}.</p>{{end}}
+    <table class="table compact">
+      <thead><tr><th>#</th><th>Логин</th><th>Пароль</th><th>ФИО</th><th>Комната</th></tr></thead>
+      <tbody>
+      {{range $i, $v := .Vouchers}}
+        <tr><td>{{$i}}</td><td><code>{{$v.Login}}</code></td><td><code>{{$v.Password}}</code></td><td>{{$v.GuestName}}</td><td>{{$v.Room}}</td></tr>
+      {{end}}
+      </tbody>
+    </table>
+    <div class="row">
+      <a class="btn primary" href="/vouchers/print?batch={{.BatchID}}">Печать A4: карточки A5</a>
+      <a class="btn" href="/vouchers">К ваучерам</a>
+    </div>
+  </section>
+</main>
+{{template "foot" .}}
+{{end}}

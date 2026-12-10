@@ -1,0 +1,118 @@
+{{define "page"}}{{template "head" .}}
+{{template "public_header" .}}
+<main class="container">
+  <h1>Моя сессия</h1>
+  <div class="ads" id="ads-top"></div>
+  <section class="card" id="session-card">
+    <p class="muted" id="session-loading">Загрузка…</p>
+    <div id="session-info" class="kv"></div>
+    <div class="row" id="session-actions" hidden>
+      <input id="coupon-code" placeholder="XXX-XXX-XXX">
+      <button id="coupon-btn" class="btn" type="button">Применить</button>
+      <button id="logout-btn" class="btn ghost" type="button">Выйти</button>
+    </div>
+    <p id="session-msg" class="muted"></p>
+  </section>
+  <div class="ads" id="ads-bottom"></div>
+  <p><a href="/portal">← Вернуться к авторизации</a></p>
+</main>
+{{template "foot" .}}
+<script>
+(function () {
+  function $(id) { return document.getElementById(id); }
+  function bytes(v) {
+    if (!v) return '0 Б';
+    var u = ['Б', 'Кб', 'Мб', 'Гб', 'Тб'], i = 0;
+    while (v >= 1024 && i < u.length - 1) { v /= 1024; i++; }
+    return (i ? v.toFixed(1) : v) + ' ' + u[i];
+  }
+  function dur(sec) {
+    if (!sec) return 'без ограничения';
+    var d = Math.floor(sec / 86400), h = Math.floor(sec % 86400 / 3600), m = Math.floor(sec % 3600 / 60);
+    if (d) return d + ' д ' + h + ' ч';
+    if (h) return h + ' ч ' + m + ' мин';
+    return m + ' мин';
+  }
+  function rate(kbps) {
+    if (!kbps) return 'без ограничения';
+    if (kbps >= 1024 && kbps % 1024 === 0) return (kbps / 1024) + ' Мбит/с';
+    if (kbps >= 1000 && kbps % 1000 === 0) return (kbps / 1000) + ' Мбит/с';
+    return kbps + ' Кбит/с';
+  }
+  function dateTime(ts) {
+    if (!ts) return '—';
+    try { return new Date(ts * 1000).toLocaleString(window.hsLang === 'en' ? 'en-GB' : 'ru-RU'); } catch (e) { return '-'; }
+  }
+  function api(path, body) {
+    return fetch(path, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error((j.error && j.error.message) || ('HTTP ' + r.status)); return j; }); });
+  }
+  function renderAds(el, list) {
+    if (!el || !list || !list.length) return;
+    list.forEach(function (a) {
+      var link = document.createElement('a');
+      link.className = 'ad';
+      link.href = a.id ? ('/api/v1/ads/click/' + encodeURIComponent(a.id)) : (a.target_url || '#');
+      link.target = '_blank';
+      link.rel = 'noopener';
+      if (a.image_url) {
+        var img = document.createElement('img');
+        img.src = a.image_url;
+        img.alt = '';
+        link.appendChild(img);
+      }
+      var title = document.createElement('b');
+      title.textContent = a.title || '';
+      link.appendChild(title);
+      var text = document.createElement('span');
+      text.textContent = a.text || '';
+      link.appendChild(text);
+      el.appendChild(link);
+    });
+  }
+  function loadAds() {
+    fetch('/api/v1/ads/slot/portal_top', { credentials: 'same-origin' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (j) { if (j) renderAds($('ads-top'), j.ads); })
+      .catch(function () {});
+    fetch('/api/v1/ads/slot/portal_bottom', { credentials: 'same-origin' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (j) { if (j) renderAds($('ads-bottom'), j.ads); })
+      .catch(function () {});
+  }
+  function load() {
+    fetch('/api/v1/session/status', { credentials: 'same-origin' })
+      .then(function (r) { if (!r.ok) throw new Error('no session'); return r.json(); })
+      .then(function (j) {
+        $('session-loading').hidden = true;
+        $('session-actions').hidden = false;
+        var s = j.session || {}, g = j.grant || {}, kv = $('session-info');        kv.innerHTML = '';
+        function add(k, v) { var d = document.createElement('div'); d.innerHTML = '<span>' + k + '</span><b>' + v + '</b>'; kv.appendChild(d); }
+        add('Логин', g.username || '—');
+        add('Тариф', s.plan_name || '—');
+        add('Статус', s.active ? 'активен' : 'не активен');
+        if (s.expires_at) add('Действует до', dateTime(s.expires_at));
+        add('Осталось времени', s.ended ? '0 мин' : dur(s.remaining_sec || 0));
+        add('Осталось трафика', s.traffic_unknown ? '—' : (s.traffic_unlimited ? 'без лимита' : (s.traffic_exhausted || !s.traffic_left ? 'исчерпан' : bytes(s.traffic_left))));
+        add('Использовано сегодня', bytes(s.used_today || 0));
+        if (s.speed_down_kbps || s.speed_up_kbps) {
+          add('Скорость', rate(s.speed_down_kbps) + ' / ' + rate(s.speed_up_kbps));
+        }
+      })
+      .catch(function () {
+        $('session-loading').textContent = 'Активной сессии нет. Откройте портал для авторизации.';
+      });
+  }
+  $('coupon-btn').addEventListener('click', function () {
+    api('/api/v1/coupon/redeem', { code: $('coupon-code').value.trim() })
+      .then(function (j) { $('session-msg').textContent = 'Купон применён: ' + (j.result || 'ok'); load(); })
+      .catch(function (e) { $('session-msg').textContent = e.message; });
+  });
+  $('logout-btn').addEventListener('click', function () {
+    api('/api/v1/session/logout', {}).then(function () { location.reload(); });
+  });
+  load();
+  loadAds();
+})();
+</script>
+{{end}}

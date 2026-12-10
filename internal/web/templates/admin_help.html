@@ -1,0 +1,497 @@
+{{define "page"}}{{template "head" .}}
+{{template "admin_header" .}}
+<main class="container">
+  {{template "flash" .}}
+  <h1>Справка</h1>
+  <div class="tabs">
+    <a class="tab {{if eq .Kind "law"}}active{{end}}" href="/help?kind=law">Законы РФ</a>
+    {{if .SMSEnabled}}<a class="tab {{if eq .Kind "sms"}}active{{end}}" href="/help?kind=sms">SMS-провайдеры</a>{{end}}
+    <a class="tab {{if eq .Kind "sip"}}active{{end}}" href="/help?kind=sip">SIP-транк</a>
+    <a class="tab {{if eq .Kind "mikrotik"}}active{{end}}" href="/help?kind=mikrotik">MikroTik</a>
+    <a class="tab {{if eq .Kind "netflow"}}active{{end}}" href="/help?kind=netflow">NetFlow и логи</a>
+    <a class="tab {{if eq .Kind "clickhouse"}}active{{end}}" href="/help?kind=clickhouse">ClickHouse</a>
+    <a class="tab {{if eq .Kind "db"}}active{{end}}" href="/help?kind=db">База данных</a>
+  </div>
+
+  {{if eq .Kind "law"}}
+  <section class="card">
+    <h2>Соблюдение законодательства РФ</h2>
+    <p>Гостевой Wi-Fi в отеле, кафе, клубе или коворкинге — публичный доступ в интернет. До выхода в сеть пользователь должен быть идентифицирован, а сведения о подключениях — сохранены. MikroSpot64 закрывает техническую часть: авторизацию, журналы, защиту доступа и хранение данных на вашем оборудовании.</p>
+
+    <h2>Три требования к публичному Wi-Fi</h2>
+    <ol class="steps">
+      <li><b>Идентификация.</b> До интернета допускается гость, который подтвердил номер телефона, учётную запись или документ. Анонимный доступ не допускается.</li>
+      <li><b>Хранение сведений.</b> Нужно сохранять, кто, когда и с какого устройства подключался, и предоставлять данные по законному запросу.</li>
+      <li><b>Защита персональных данных.</b> Телефон гостя — персональные данные. Нужны согласие, понятная цель обработки, защищённое хранение и политика.</li>
+    </ol>
+
+    <h2>Что делает MikroSpot64</h2>
+    <table class="table compact">
+      <thead><tr><th>Требование</th><th>Реализация</th></tr></thead>
+      <tbody>
+        <tr><td>Идентификация до доступа</td><td>Звонок, СМС, купон, ваучер или логин. Купон и ваучер можно выдавать на ресепшене после проверки данных гостя. Без успешной авторизации HotSpot не выпускает в интернет.</td></tr>
+        <tr><td>Журнал сессий</td><td>Время входа и выхода, телефон в защищённом виде, MAC, IP, NAS, тариф, трафик и причина завершения.</td></tr>
+        <tr><td>Срок хранения</td><td>Настраивается в «Настройках». По умолчанию 365 дней. Логи фильтруются и выгружаются в Excel.</td></tr>
+        <tr><td>Защита данных</td><td>Телефоны — HMAC, пароли и секреты — шифрование, доступ — роли, TOTP и CIDR, действия администраторов — в журнале.</td></tr>
+        <tr><td>Передача по сети</td><td>HTTPS для портала и админки, подписанные cookie и CSRF-защита.</td></tr>
+        <tr><td>Локализация</td><td>При размещении на вашем сервере в РФ база и журналы остаются в РФ. Внешнее облако не обязательно.</td></tr>
+        <tr><td>Долговременный архив</td><td>Опционально ClickHouse. Без него система работает на SQLite.</td></tr>
+      </tbody>
+    </table>
+
+    <h2>Что остаётся на стороне владельца</h2>
+    <ul class="steps">
+      <li>Определить, является ли ваша точка оператором связи или действует в другом статусе.</li>
+      <li>Подать уведомление оператора персональных данных в Роскомнадзор.</li>
+      <li>Утвердить политику обработки данных и текст согласия гостя.</li>
+      <li>Разместить согласие и политику на странице входа или сайте.</li>
+      <li>Установить сроки хранения и порядок ответа на законные запросы.</li>
+      <li>Обеспечить законность оснований обработки и рекламных сообщений.</li>
+    </ul>
+    <p class="muted">Тексты согласия и политики размещает владелец на своей странице входа или сайте. MikroSpot64 — технический инструмент, а не оператор персональных данных и не юридическая консультация.</p>
+
+    <h2>Правовая основа</h2>
+    <ul class="steps">
+      <li><b>126-ФЗ «О связи»</b> — обязанность идентификации пользователей.</li>
+      <li><b>ПП РФ № 2606</b> — Правила оказания услуг связи по передаче данных.</li>
+      <li><b>ПП РФ № 2607</b> — Правила оказания телематических услуг связи.</li>
+      <li><b>152-ФЗ «О персональных данных»</b> — согласие, цель обработки, локализация, защита и уведомление Роскомнадзора.</li>
+    </ul>
+    <p class="notice">Не используйте устаревшие ссылки на ПП РФ № 758 и № 801: они утратили силу в январе 2022 года. Актуальные правила — № 2606 и № 2607.</p>
+
+    <h2>Чек-лист перед запуском</h2>
+    <ol class="steps">
+      <li>Определите сценарий идентификации: звонок, СМС, купон/ваучер или логин.</li>
+      <li>Настройте HTTPS и домен для портала.</li>
+      <li>Установите срок хранения логов и проверьте выгрузку.</li>
+      <li>Разграничьте доступ администраторов и включите TOTP.</li>
+      <li>Разместите политику и согласие, проверьте текст на портале.</li>
+      <li>Проверьте журнал сессий: телефон, MAC, IP, время и причина завершения.</li>
+    </ol>
+    <p class="muted">Материал не является юридической консультацией. Конкретный порядок зависит от вашего статуса и региона — согласуйте с юристом.</p>
+  </section>
+  {{else if and .SMSEnabled (eq .Kind "sms")}}
+  <section class="card">
+    <h2>Как устроена отправка SMS</h2>
+    <p>Сервис поддерживает встроенный адаптер SMS.RU и универсальный HTTP-адаптер. Провайдеры в разных странах отличаются лишь URL, авторизацией и форматом тела запроса.</p>
+    <ol class="steps">
+      <li>Получите у провайдера API-ключ и зарегистрируйте подпись отправителя.</li>
+      <li>Создайте шлюз: тип <code>generic</code> или <code>smsru</code>, базовый URL, авторизация.</li>
+      <li>Задайте шаблон тела с переменными <code>{{"{{phone_e164}}"}}</code>, <code>{{"{{text}}"}}</code>, <code>{{"{{sender}}"}}</code>.</li>
+      <li>Укажите путь к ID сообщения и статусу в JSON-ответе (например, <code>data.id</code>, <code>status</code>).</li>
+      <li>Включите шлюз и отправьте тестовое SMS из формы.</li>
+    </ol>
+    <h2>Примеры провайдеров</h2>
+    <table class="table compact">
+      <thead><tr><th>Провайдер</th><th>Страна</th><th>API</th><th>Авторизация</th></tr></thead>
+      <tbody>
+        <tr><td>SMS.RU</td><td>Россия</td><td>api_type=smsru</td><td>api_id в query/JSON</td></tr>
+        <tr><td>SMSC.ru</td><td>Россия</td><td>generic HTTP</td><td>login/password или API-ключ</td></tr>
+        <tr><td>Т-Business SMS</td><td>Россия</td><td>generic HTTP</td><td>Bearer</td></tr>
+        <tr><td>MTS / MegaFon / Beeline Business</td><td>Россия</td><td>generic HTTP по договору</td><td>Bearer / Basic</td></tr>
+        <tr><td>Twilio</td><td>Международный</td><td>generic HTTP JSON</td><td>Basic (Account SID / Token)</td></tr>
+        <tr><td>Vonage (Nexmo)</td><td>Международный</td><td>generic HTTP JSON</td><td>API key/secret</td></tr>
+        <tr><td>MessageBird</td><td>Международный</td><td>generic HTTP JSON</td><td>Bearer</td></tr>
+        <tr><td>Textbelt / локальные шлюзы</td><td>Любая</td><td>generic HTTP</td><td>по документации</td></tr>
+      </tbody>
+    </table>
+    <p class="muted">Точные поля запроса уточняйте в документации провайдера: сервис не привязан к конкретной стране.</p>
+    <h2>Статусы доставки</h2>
+    <p>Настройте webhook <code>/webhooks/sms/&lt;код шлюза&gt;</code>. Если задан секрет, подпись HMAC-SHA256 передаётся в <code>X-Signature</code> или <code>X-Hub-Signature-256</code>.</p>
+  </section>
+  {{else if eq .Kind "sip"}}
+  <section class="card">
+    <h2>Входящие звонки для авторизации</h2>
+    <ol class="steps">
+      <li>Получите у оператора номер DID, SIP-логин, пароль и хост.</li>
+      <li>Создайте транк: укажите DID и режим <code>digest</code> (или <code>ip</code>).</li>
+      <li>Для UDP проброс порта не обязателен: сервис определяет внешний адрес по <code>received/rport</code> и обновляет регистрацию каждые 30 секунд, удерживая NAT-сессию. Если оператор не поддерживает <code>rport</code>, укажите внешний IP и пробросьте 5060 на контейнер.</li>
+      <li>Нажмите «Тест REGISTER» и проверьте статус.</li>
+      <li>Позвоните на DID с номера, введённого на портале.</li>
+    </ol>
+    <h2>Режимы завершения</h2>
+    <dl class="faq">
+      <dt>reject</dt><dd>Ответ 486 Busy Here. Быстро и явно, но некоторые операторы не передают Caller-ID при отказе.</dd>
+      <dt>silent</dt><dd>Ответ 180 Ringing и сразу 486 Busy Here: абонент слышит короткий гудок, затем занято.</dd>
+      <dt>answer_then_bye</dt><dd>Сервер принимает вызов и сразу отправляет BYE. Обычно самый надёжный способ получить номер.</dd>
+    </dl>
+    <p class="muted">Уточните у оператора, передаёт ли он Caller-ID при выбранном режиме. Исходящие звонки отключены намеренно.</p>
+    <h2>Диагностика</h2>
+    <ul class="steps">
+      <li>Нет регистрации — проверьте логин/пароль, транспорт и outbound proxy.</li>
+      <li>Звонок не авторизует — проверьте DID и формат номера (E.164).</li>
+      <li>Нет звука/вызова — SIP ALG или NAT; используйте внешний IP и проброс портов.</li>
+    </ul>
+  </section>
+  {{else if eq .Kind "mikrotik"}}
+  <section class="card">
+    <h2>Настройка MikroTik HotSpot</h2>
+    <ol class="steps">
+      <li>Укажите RADIUS-сервер: адрес этого сервера, секрет из первичной настройки, порты 1812/1813.</li>
+      <li>Включите <code>radius</code> для HotSpot и разрешите входящие от NAS.</li>
+      <li>Настройте walled garden: разрешить портал и страницу входа до авторизации.</li>
+      <li>В профиле HotSpot укажите шаблон входа с редиректом на <code>/portal</code>, сохранив параметры <code>link-login-only</code>, <code>mac</code>, <code>ip</code>.</li>
+      <li>Проверьте accounting: сессии должны появляться в разделе «Сессии».</li>
+    </ol>
+    <h2>Ограничения</h2>
+    <ul class="steps">
+      <li>HTTPS-портал и HTTP-форма HotSpot могут вызвать mixed content — используйте согласованную схему.</li>
+      <li>RADIUS остаётся источником истины для доступа и квот, CoA/Disconnect применяет изменения.</li>
+      <li>NetFlow не хранится в контейнере: записи собираются в память и уходят в ClickHouse.</li>
+      <li>Если телефон должен оставаться авторизованным при заблокированном экране, на HotSpot и в профиле пользователя установите <code>idle-timeout=0</code> и <code>keepalive-timeout=0</code>. Значение <code>1m</code> завершит сессию через минуту без трафика, хотя Wi-Fi останется подключён.</li>
+      <li>DHCP lease должен быть больше таймаута простоя и интервала RADIUS accounting. Для спящих телефонов рекомендуется <code>lease-time=8h</code>, для HotSpot — <code>idle-timeout=0</code>, <code>radius-interim-update=10s</code>.</li>
+    </ul>
+    <pre><code>/ip dhcp-server set [find name=DHCP-HotSpot] lease-time=8h
+/ip hotspot set [find name=hotspot41] idle-timeout=0 keepalive-timeout=0
+/ip hotspot user profile set [find name=default] idle-timeout=0 keepalive-timeout=0 add-mac-cookie=no mac-cookie-timeout=0s
+/ip hotspot profile set [find name=hsprof1] radius-interim-update=10s</code></pre>
+
+    <h2>Рекомендуемые таймауты</h2>
+    <table class="table compact">
+      <thead><tr><th>Сценарий</th><th>Простой</th></tr></thead>
+      <tbody>
+        <tr><td>Бесплатный 1 час</td><td><b>5 минут</b></td></tr>
+        <tr><td>Кафе, ресторан</td><td>5–10 минут</td></tr>
+        <tr><td>Отель, гостевые номера</td><td>15–30 минут</td></tr>
+        <tr><td>Коворкинг, офис</td><td>15–30 минут</td></tr>
+        <tr><td>Мало свободных IP-адресов</td><td>3–5 минут</td></tr>
+        <tr><td>Длинные тарифы 7–30 дней</td><td>15–30 минут</td></tr>
+      </tbody>
+    </table>
+    <p>Порог трафика для простоя: <b>1–4 КБ</b>. Для бесплатного тарифа рекомендуется <b>4 КБ</b>, чтобы фоновые пакеты телефона не удерживали сессию.</p>
+    <p>Глобальный простой по умолчанию — <b>60 минут</b>, если в тарифе не задано своё значение. Для тарифа «Бесплатный 1 час» в нём самом установлено <b>5 минут</b>.</p>
+    <p class="muted">1 минуту ставить не рекомендуется: телефон уходит в сон, гость читает страницу без активного трафика, и сессия будет то закрываться, то висеть. В MikroTik оставляйте <code>idle-timeout=0</code>, чтобы сессией управлял MikroSpot64.</p>
+
+    <p class="muted">Готовый скрипт: <code>deploy/standalone/install-chr.rsc</code> в комплекте поставки.</p>
+  </section>
+  {{else if eq .Kind "clickhouse"}}
+  <section class="card">
+    <h2>Установка ClickHouse на Debian</h2>
+    <pre><code>sudo apt-get update
+sudo apt-get install -y apt-transport-https ca-certificates curl gnupg
+
+curl -fsSL 'https://packages.clickhouse.com/rpm/lts/repodata/repomd.xml.key' \
+  | sudo gpg --dearmor -o /usr/share/keyrings/clickhouse-keyring.gpg
+
+ARCH=$(dpkg --print-architecture)
+echo "deb [signed-by=/usr/share/keyrings/clickhouse-keyring.gpg arch=${ARCH}] https://packages.clickhouse.com/deb stable main" \
+  | sudo tee /etc/apt/sources.list.d/clickhouse.list
+
+sudo apt-get update
+sudo apt-get install -y clickhouse-server clickhouse-client
+sudo systemctl enable --now clickhouse-server</code></pre>
+    <p>Проверка:</p>
+    <pre><code>systemctl status clickhouse-server
+clickhouse-client --query "SELECT version()"</code></pre>
+
+    <h2>Доступ по HTTP</h2>
+    <p>MikroSpot64 отправляет данные через HTTP-порт <code>8123</code>. Если ClickHouse на другой машине, разрешите прослушивание:</p>
+    <pre><code>sudo mkdir -p /etc/clickhouse-server/config.d
+sudo tee /etc/clickhouse-server/config.d/listen.xml >/dev/null &lt;&lt;'EOF'
+&lt;clickhouse&gt;
+  &lt;listen_host&gt;0.0.0.0&lt;/listen_host&gt;
+&lt;/clickhouse&gt;
+EOF
+sudo systemctl restart clickhouse-server</code></pre>
+    <p>Проверка с сервера MikroSpot64:</p>
+    <pre><code>curl 'http://IP-CLICKHOUSE:8123/?query=SELECT%201'</code></pre>
+    <p class="muted">Не открывайте порт 8123 в интернет. Разрешите доступ только с сервера MikroSpot64 или через VPN.</p>
+
+    <h2>База, таблицы и пользователь</h2>
+    <pre><code>CREATE DATABASE IF NOT EXISTS hotspot;
+
+CREATE USER IF NOT EXISTS hotspot
+IDENTIFIED WITH sha256_password BY 'СИЛЬНЫЙ-ПАРОЛЬ';
+
+GRANT CREATE DATABASE ON *.* TO hotspot;
+GRANT CREATE TABLE, INSERT, SELECT, ALTER ON hotspot.* TO hotspot;</code></pre>
+    <p>Таблицы можно создать вручную:</p>
+    <pre><code>CREATE TABLE IF NOT EXISTS hotspot.auth_events (
+  event_id   String,
+  created_at DateTime('UTC'),
+  user_id    String,
+  username   String,
+  kind       String,
+  reason     String,
+  detail     String,
+  ip         String,
+  mac        String
+) ENGINE = ReplacingMergeTree
+ORDER BY (created_at, event_id);
+
+CREATE TABLE IF NOT EXISTS hotspot.session_logs (
+  session_id       String,
+  acct_session_id  String,
+  username         String,
+  phone            String,
+  user_id          String,
+  mac              String,
+  ip               String,
+  nas_ip           String,
+  nas_name         String,
+  plan_name        String,
+  started_at       DateTime('UTC'),
+  ended_at         DateTime('UTC'),
+  session_time     Int64,
+  input_octets     Int64,
+  output_octets    Int64,
+  terminate_cause  String,
+  user_agent       String
+) ENGINE = ReplacingMergeTree
+ORDER BY (started_at, session_id);
+
+CREATE TABLE IF NOT EXISTS hotspot.netflow (
+  received_at DateTime,
+  first_seen  DateTime,
+  last_seen   DateTime,
+  exporter    String,
+  src_addr    String,
+  dst_addr    String,
+  src_port    UInt16,
+  dst_port    UInt16,
+  protocol    UInt8,
+  packets     UInt64,
+  octets      UInt64,
+  input_if    UInt32,
+  output_if   UInt32,
+  next_hop    String,
+  tcp_flags   UInt8,
+  user_id     String,
+  username    String,
+  phone       String,
+  mac         String
+) ENGINE = MergeTree
+PARTITION BY toYYYYMM(received_at)
+ORDER BY (received_at, src_addr, dst_addr);</code></pre>
+
+    <h2>Настройки MikroSpot64</h2>
+    <p>NetFlow не хранится в контейнере. Он собирается в память и отправляется в ClickHouse. Без <code>NETFLOW_EXPORT_URL</code> сбор не запускается.</p>
+    <pre><code>NETFLOW_ENABLED=true
+NETFLOW_LISTEN=:2055
+NETFLOW_ALLOWED_SOURCES=172.16.40.1/32
+NETFLOW_EXPORT_URL=http://IP-CLICKHOUSE:8123
+NETFLOW_EXPORT_TABLE=hotspot.netflow
+NETFLOW_EXPORT_USER=hotspot
+NETFLOW_EXPORT_PASSWORD=СИЛЬНЫЙ-ПАРОЛЬ
+NETFLOW_EXPORT_INTERVAL=30s
+NETFLOW_EXPORT_BATCH=1000</code></pre>
+    <p>События авторизации:</p>
+    <pre><code>AUTH_EXPORT_URL=http://IP-CLICKHOUSE:8123
+AUTH_EXPORT_TABLE=hotspot.auth_events
+AUTH_EXPORT_USER=hotspot
+AUTH_EXPORT_PASSWORD=СИЛЬНЫЙ-ПАРОЛЬ
+AUTH_EXPORT_INTERVAL=30s
+AUTH_EXPORT_BATCH=500
+AUTH_LOG_BUFFER_HOURS=24
+SESSION_EXPORT_TABLE=hotspot.session_logs</code></pre>
+    <p><code>AUTH_EXPORT_URL</code> можно не задавать, если используется тот же ClickHouse, что и для NetFlow. Тогда возьмётся <code>NETFLOW_EXPORT_URL</code>.</p>
+
+    <h2>Как хранятся логи</h2>
+    <ul class="steps">
+      <li>События авторизации пишутся в SQLite <code>auth_events</code>, завершённые сессии — в <code>radius_sessions</code>.</li>
+      <li>Фоновые задачи отправляют их в ClickHouse пакетами.</li>
+      <li>После успешной отправки строки помечаются как выгруженные.</li>
+      <li>Локально выгруженные строки хранятся <code>AUTH_LOG_BUFFER_HOURS</code> часов, затем удаляются.</li>
+      <li>Если ClickHouse недоступен дольше этого срока, строки не удаляются. В админке появляется предупреждение, а в лог пишется <code>auth export backlog</code> или <code>session export backlog</code>.</li>
+    </ul>
+
+    <h2>Проверка</h2>
+    <pre><code>clickhouse-client --query "SELECT count() FROM hotspot.auth_events"
+clickhouse-client --query "SELECT count() FROM hotspot.session_logs"
+clickhouse-client --query "
+SELECT created_at, kind, username, ip, mac, reason
+FROM hotspot.auth_events
+ORDER BY created_at DESC
+LIMIT 20"
+clickhouse-client --query "
+SELECT started_at, phone, mac, nas_name, plan_name, session_time
+FROM hotspot.session_logs
+ORDER BY started_at DESC
+LIMIT 20"</code></pre>
+    <p>Логи контейнера:</p>
+    <pre><code>auth export enabled
+auth events exported
+auth export backlog</code></pre>
+
+    <h2>Срок хранения в ClickHouse</h2>
+    <p>Задаётся в админке: <b>Настройки → ClickHouse: хранение логов авторизаций → Объём хранения, дней</b>. Значение хранится в SQLite и применяется как TTL к <code>auth_events</code> и <code>session_logs</code>. Для изменения TTL пользователю ClickHouse нужно право <code>ALTER</code>.</p>
+    <p>Ручная выгрузка: кнопка «Выгрузить логи сейчас» в настройках или на странице ClickHouse.</p>
+    <pre><code>ALTER TABLE hotspot.auth_events
+MODIFY TTL created_at + INTERVAL 365 DAY;
+
+ALTER TABLE hotspot.session_logs
+MODIFY TTL started_at + INTERVAL 365 DAY;</code></pre>
+    <p class="muted">SQLite и ClickHouse хранят данные независимо. В SQLite остаётся буфер для отправки и диагностики, в ClickHouse — долговременный журнал.</p>
+  </section>
+  {{else if eq .Kind "db"}}
+  <section class="card">
+    <h2>Размер базы данных</h2>
+    <p>Оценка для SQLite без NetFlow. NetFlow в SQLite не хранится: он собирается в памяти и отправляется в ClickHouse. Логи, выгруженные в ClickHouse, тоже считаются отдельно.</p>
+    <p>Пустая база со схемой и индексами занимает около <b>0,4 МБ</b>.</p>
+
+    <h2>Активные пользователи</h2>
+    <p>Один активный пользователь — это запись пользователя, действующий тариф, активная сессия, служебные записи и несколько событий авторизации. Это около <b>2,2 КБ</b>.</p>
+    <table class="table compact">
+      <thead><tr><th>Активных пользователей</th><th>Размер без истории</th></tr></thead>
+      <tbody>
+        <tr><td>10</td><td>≈ 0,42 МБ</td></tr>
+        <tr><td>50</td><td>≈ 0,51 МБ</td></tr>
+        <tr><td>100</td><td>≈ 0,62 МБ</td></tr>
+        <tr><td>500</td><td>≈ 1,5 МБ</td></tr>
+        <tr><td>1000</td><td>≈ 2,6 МБ</td></tr>
+        <tr><td>5000</td><td>≈ 11,5 МБ</td></tr>
+      </tbody>
+    </table>
+    <p class="muted">Без завершённых сессий и накопленных логов. Это минимальный размер.</p>
+
+    <h2>История сессий</h2>
+    <p>Одна завершённая сессия вместе со связанными событиями авторизации занимает около <b>0,9–1 КБ</b>.</p>
+    <table class="table compact">
+      <thead><tr><th>Пользователей</th><th>30 дней</th><th>90 дней</th><th>365 дней</th></tr></thead>
+      <tbody>
+        <tr><td>10</td><td>≈ 0,3 МБ</td><td>≈ 0,8 МБ</td><td>≈ 3,3 МБ</td></tr>
+        <tr><td>50</td><td>≈ 1,4 МБ</td><td>≈ 4,1 МБ</td><td>≈ 16 МБ</td></tr>
+        <tr><td>100</td><td>≈ 2,7 МБ</td><td>≈ 8,1 МБ</td><td>≈ 33 МБ</td></tr>
+        <tr><td>500</td><td>≈ 14 МБ</td><td>≈ 41 МБ</td><td>≈ 164 МБ</td></tr>
+        <tr><td>1000</td><td>≈ 27 МБ</td><td>≈ 81 МБ</td><td>≈ 329 МБ</td></tr>
+      </tbody>
+    </table>
+    <p class="muted">При одном подключении на пользователя в сутки. Если устройство переподключается чаще, умножьте на среднее число сессий в сутки. Общий размер = базовая часть + история.</p>
+
+    <h2>Формула</h2>
+    <pre><code>Размер ≈ 0,4 МБ + N × 2,2 КБ + S × 0,9 КБ</code></pre>
+    <p><b>N</b> — активные пользователи, <b>S</b> — завершённые сессии за срок хранения. Например, 1000 пользователей по 2 сессии в сутки за 365 дней: 730 000 сессий ≈ 650 МБ истории.</p>
+
+    <h2>ClickHouse и срок хранения</h2>
+    <ul class="steps">
+      <li>Если ClickHouse настроен, выгруженные события и сессии удаляются из SQLite через <code>AUTH_LOG_BUFFER_HOURS</code> (по умолчанию 24 часа). Тогда история в контейнере почти не растёт, а основной архив хранится в ClickHouse.</li>
+      <li>Если ClickHouse не настроен, история хранится <code>LOG_RETENTION_DAYS</code> (по умолчанию 365 дней).</li>
+      <li>Срок хранения в ClickHouse задаётся в настройках и не влияет на размер SQLite.</li>
+    </ul>
+
+    <h2>Что ещё влияет</h2>
+    <ul class="steps">
+      <li>Число переподключений на пользователя в сутки.</li>
+      <li>Неудачные попытки авторизации, CoA, блокировки и другие события.</li>
+      <li>Журнал действий администраторов.</li>
+      <li>Купоны, ваучеры и ежедневная статистика.</li>
+      <li>После удаления старых записей SQLite переиспользует страницы, но файл может не уменьшиться без <code>VACUUM</code>.</li>
+    </ul>
+    <p class="muted">Для планирования диска лучше брать оценку с запасом 20–30%.</p>
+  </section>
+  {{else if eq .Kind "netflow"}}
+  <section class="card">
+    <h2>Журнал подключений (NetFlow)</h2>
+    <p>NetFlow не хранится в контейнере. Записи собираются в память и отправляются в ClickHouse. Если ClickHouse не настроен, сбор не запускается. Каждая запись содержит время, адреса и порты, протокол, объём, интерфейсы, MAC и логин активной RADIUS-сессии на момент получения потока.</p>
+    <h2>Причины завершения сессии</h2>
+    <table class="table compact">
+      <thead><tr><th>В журнале</th><th>Что означает</th></tr></thead>
+      <tbody>
+        <tr><td>по таймауту (тариф)</td><td>Закончилось время действия тарифа. Отключение выполнено сервером.</td></tr>
+        <tr><td>по таймауту (простой)</td><td>Нет трафика дольше idle-timeout.</td></tr>
+        <tr><td>по таймауту (общий)</td><td>NAS сообщил Session-Timeout.</td></tr>
+        <tr><td>по таймауту (нет данных)</td><td>Сессия перестала присылать accounting и закрыта как устаревшая.</td></tr>
+        <tr><td>администратором</td><td>Ручное отключение в админке.</td></tr>
+        <tr><td>администратором (сброс авторизации)</td><td>Ручной сброс авторизации в админке.</td></tr>
+        <tr><td>администратором NAS</td><td>NAS сам сообщил Admin-Reset (код 6). Это действие на стороне роутера.</td></tr>
+        <tr><td>по лимиту трафика</td><td>Исчерпан трафик по тарифу.</td></tr>
+        <tr><td>пользователем</td><td>Гость нажал «Выйти» на портале.</td></tr>
+        <tr><td>новой сессией</td><td>Устройство авторизовалось заново, старая сессия заменена.</td></tr>
+      </tbody>
+    </table>
+    <h2>Параметры окружения</h2>
+    <table class="table compact">
+      <thead><tr><th>Переменная</th><th>Значение</th></tr></thead>
+      <tbody>
+        <tr><td><code>NETFLOW_ENABLED</code></td><td><code>true</code></td></tr>
+        <tr><td><code>NETFLOW_LISTEN</code></td><td><code>:2055</code></td></tr>
+        <tr><td><code>NETFLOW_ALLOWED_SOURCES</code></td><td><code>172.16.40.1/32</code></td></tr>
+        <tr><td><code>NETFLOW_EXPORT_URL</code></td><td><code>http://192.168.88.10:8123</code> (обязателен)</td></tr>
+        <tr><td><code>NETFLOW_EXPORT_TABLE</code></td><td><code>hotspot.netflow</code></td></tr>
+        <tr><td><code>NETFLOW_EXPORT_USER</code></td><td><code>default</code></td></tr>
+        <tr><td><code>NETFLOW_EXPORT_PASSWORD</code></td><td>пароль ClickHouse</td></tr>
+        <tr><td><code>NETFLOW_EXPORT_INTERVAL</code></td><td><code>30s</code></td></tr>
+        <tr><td><code>NETFLOW_EXPORT_BATCH</code></td><td><code>1000</code></td></tr>
+        <tr><td><code>AUTH_EXPORT_URL</code></td><td>URL ClickHouse; пусто = взять <code>NETFLOW_EXPORT_URL</code></td></tr>
+        <tr><td><code>AUTH_EXPORT_TABLE</code></td><td><code>hotspot.auth_events</code></td></tr>
+        <tr><td><code>AUTH_EXPORT_USER</code></td><td>пользователь ClickHouse; пусто = как у NetFlow</td></tr>
+        <tr><td><code>AUTH_EXPORT_PASSWORD</code></td><td>пароль ClickHouse; пусто = как у NetFlow</td></tr>
+        <tr><td><code>AUTH_EXPORT_INTERVAL</code></td><td><code>30s</code></td></tr>
+        <tr><td><code>AUTH_EXPORT_BATCH</code></td><td><code>500</code></td></tr>
+      </tbody>
+    </table>
+    <p class="muted">Экспорт идёт в формате ClickHouse JSONEachRow. Этот же формат принимают Vector и Logstash HTTP-source. Срок хранения уточните у юриста: по умолчанию 365 дней.</p>
+
+    <h2>Настройка MikroTik</h2>
+    <pre><code>/ip traffic-flow
+set enabled=yes interfaces=all cache-entries=100k active-flow-timeout=5m inactive-flow-timeout=15s
+
+/ip traffic-flow target
+add dst-address=172.16.40.3 port=2055 version=9</code></pre>
+    <p>Для NetFlow v5 замените <code>version=9</code> на <code>version=5</code>, для IPFIX — на <code>version=ipfix</code>. Адрес и порт должны совпадать с <code>NETFLOW_LISTEN</code> и адресом контейнера.</p>
+    <p>Проверка:</p>
+    <pre><code>/ip traffic-flow print
+/ip traffic-flow target print
+/log print where topics~"traffic-flow"</code></pre>
+    <p class="muted">Если включён fasttrack, часть потоков может не попасть в traffic-flow. Для гостевой сети отключите fasttrack или поставьте правило accept для неё до fasttrack.</p>
+
+    <h2>Таблица ClickHouse</h2>
+    <pre><code>CREATE DATABASE IF NOT EXISTS hotspot;
+
+CREATE TABLE IF NOT EXISTS hotspot.netflow (
+  received_at DateTime,
+  first_seen  DateTime,
+  last_seen   DateTime,
+  exporter    String,
+  src_addr    String,
+  dst_addr    String,
+  src_port    UInt16,
+  dst_port    UInt16,
+  protocol    UInt8,
+  packets     UInt64,
+  octets      UInt64,
+  input_if    UInt32,
+  output_if   UInt32,
+  next_hop    String,
+  tcp_flags   UInt8,
+  user_id     String,
+  username    String,
+  phone       String,
+  mac         String
+) ENGINE = MergeTree
+PARTITION BY toYYYYMM(received_at)
+ORDER BY (received_at, src_addr, dst_addr);</code></pre>
+    <p>Если таблица уже создана без телефона, добавьте колонку:</p>
+    <pre><code>ALTER TABLE hotspot.netflow ADD COLUMN IF NOT EXISTS phone String AFTER username;</code></pre>
+
+    <h2>Таблица авторизаций</h2>
+    <p>События авторизации отправляются отдельно от NetFlow. Таблицу можно создать вручную или дать сервису создать её при первом запуске:</p>
+    <pre><code>CREATE DATABASE IF NOT EXISTS hotspot;
+
+CREATE TABLE IF NOT EXISTS hotspot.auth_events (
+  event_id   String,
+  created_at DateTime('UTC'),
+  user_id    String,
+  username   String,
+  kind       String,
+  reason     String,
+  detail     String,
+  ip         String,
+  mac        String
+) ENGINE = ReplacingMergeTree
+ORDER BY (created_at, event_id);</code></pre>
+    <p class="muted">В таблицу попадают события <code>radius_accept</code>, <code>radius_reject</code>, <code>coa_ok</code>, <code>coa_fail</code>, <code>post_limit</code>, <code>quota_exhausted</code>, <code>expired</code> и другие события диагностики. Время хранится в UTC.</p>
+    <h2>Что хранится</h2>
+    <ul class="steps">
+      <li>Время получения, начала и конца потока.</li>
+      <li>IP-адреса и порты источника и назначения, протокол, TCP-флаги.</li>
+      <li>Количество пакетов и байт, входной и выходной интерфейсы, next hop.</li>
+      <li>Логин, ID пользователя и MAC, если IP в момент потока был в активной RADIUS-сессии.</li>
+      <li>События авторизации: тип, причина, детали, IP, MAC и пользователь.</li>
+    </ul>
+  </section>
+  {{end}}
+  <p class="muted">Разработка систем бесшовного WiFi и авторизации · <a href="https://xn----7sba7aachdbqfnhtigrl.xn--p1ai/soft/hotspot/?utm_source=HS&amp;utm_medium=referral&amp;utm_campaign=HS" target="_blank" rel="noopener" title="HS" data-name="HS">настройка-микротик.рф</a></p>
+</main>
+{{template "foot" .}}
+{{end}}

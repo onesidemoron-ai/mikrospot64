@@ -1,0 +1,10 @@
+.git
+.gitignore
+data
+deploy/standalone/data
+*.db
+*.db-wal
+*.db-shm
+hotspotd
+hotspotd.exe
+deploy/standalone/.env

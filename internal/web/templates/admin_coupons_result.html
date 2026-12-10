@@ -1,0 +1,34 @@
+{{define "page"}}{{template "head" .}}
+{{template "admin_header" .}}
+<main class="container">
+  <h1>Купоны созданы</h1>
+  <section class="card">
+    <p>Партия <b>{{.Batch}}</b>. Сохраните или распечатайте коды — повторно они не отображаются.</p>
+    <p class="muted">
+      Тип: {{statusName .Type}} ·
+      {{if eq .Type "combo"}}
+        {{if .AddTimeSec}}время {{.AddTimeSec | duration}}{{end}}
+        {{if .AddTrafficBytes}}{{if .AddTimeSec}} · {{end}}трафик {{.AddTrafficBytes | bytes}}{{end}}
+        {{if .SpeedDownKbps}}{{if or .AddTimeSec .AddTrafficBytes}} · {{end}}скорость {{rateHuman .SpeedDownKbps}}{{end}}
+      {{else if eq .Type "time"}}время {{.Value | duration}}
+      {{else if eq .Type "traffic"}}трафик {{.Value | bytes}}
+      {{else if eq .Type "speed"}}скорость {{rateHuman (intValue .Value)}}
+      {{else}}тариф {{.Value}}{{end}}
+      {{if .ValidTo}} · до {{ts .ValidTo}}{{end}}
+    </p>
+    <table class="table compact">
+      <thead><tr><th>#</th><th>Код</th></tr></thead>
+      <tbody>
+      {{range $i, $c := .Coupons}}
+        <tr><td>{{$i}}</td><td><code>{{$c.Code}}</code></td></tr>
+      {{end}}
+      </tbody>
+    </table>
+    <div class="row">
+      <button class="btn ghost" type="button" onclick="window.print()">Печать</button>
+      <a class="btn" href="/coupons">К купонам</a>
+    </div>
+  </section>
+</main>
+{{template "foot" .}}
+{{end}}

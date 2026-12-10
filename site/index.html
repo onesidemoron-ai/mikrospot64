@@ -1,0 +1,1028 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MikroSpot64 — бесплатная авторизация Wi-Fi для MikroTik</title>
+  <meta name="description" content="MikroSpot64 — бесплатная система авторизации гостевого Wi-Fi для MikroTik HotSpot. Без подписки, SMS не обязателен, данные на вашем оборудовании. Авторизация и RADIUS на MikroTik, точки доступа — любые с VLAN.">
+  <meta property="og:title" content="MikroSpot64 — бесплатная авторизация Wi-Fi для MikroTik">
+  <meta property="og:description" content="Гостевой Wi-Fi для отелей, кафе и клубов. Бесплатная программа, без абонентской платы. Авторизация на MikroTik, точки доступа MikroTik/UniFi/Omada с VLAN.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://MikroSpot.ru/">
+  <meta property="og:site_name" content="MikroSpot64">
+  <link rel="canonical" href="https://MikroSpot.ru/">
+  <meta name="yandex-verification" content="aa4143fda2bdf798">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="icon" type="image/png" sizes="64x64" href="/favicon-64.png">
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <meta name="theme-color" content="#0b67d1">
+  <style>
+    :root {
+      --bg: #f5f7fb;
+      --surface: #ffffff;
+      --surface-2: #eef3f9;
+      --ink: #101828;
+      --muted: #5b6b7f;
+      --line: #dbe3ec;
+      --brand: #0b67d1;
+      --brand-dark: #084b9b;
+      --brand-soft: #e8f1ff;
+      --accent: #0f9d8a;
+      --accent-soft: #e6f7f3;
+      --danger: #b42318;
+      --shadow: 0 18px 50px rgba(16, 24, 40, .08);
+      --radius: 18px;
+      --max: 1120px;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    section[id] { scroll-margin-top: 86px; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      color: var(--ink);
+      background: var(--bg);
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+    a { color: var(--brand); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    img, svg { max-width: 100%; }
+    .container { width: min(var(--max), calc(100% - 32px)); margin: 0 auto; }
+    .skip { position: absolute; left: -9999px; top: 8px; background: #fff; padding: 8px 12px; border-radius: 8px; z-index: 100; }
+    .skip:focus { left: 8px; }
+
+    header {
+      position: sticky; top: 0; z-index: 50;
+      background: rgba(245, 247, 251, .88);
+      backdrop-filter: blur(14px);
+      border-bottom: 1px solid rgba(219, 227, 236, .8);
+    }
+    .nav { display: flex; align-items: center; gap: 22px; min-height: 68px; }
+    .logo { display: flex; align-items: center; gap: 10px; font-weight: 800; letter-spacing: -.02em; color: var(--ink); }
+    .logo-mark {
+      width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center;
+      color: #fff; font-weight: 800; font-size: 15px;
+      background: linear-gradient(135deg, var(--brand), #14b8a6);
+      box-shadow: 0 8px 18px rgba(11, 103, 209, .25);
+    }
+    .logo small { display: block; font-size: 11px; font-weight: 600; color: var(--muted); letter-spacing: .04em; }
+    .nav-links { display: flex; gap: 18px; margin-left: auto; align-items: center; }
+    .nav-links a { color: var(--muted); font-size: 14px; font-weight: 600; }
+    .nav-links a:hover { color: var(--ink); text-decoration: none; }
+    .nav-cta { display: inline-flex; align-items: center; gap: 8px; background: var(--brand); color: #fff !important; padding: 9px 15px; border-radius: 10px; font-size: 14px; font-weight: 700; }
+    .nav-cta:hover { background: var(--brand-dark); text-decoration: none; }
+
+    .hero { padding: 72px 0 44px; }
+    .hero-grid { display: grid; grid-template-columns: 1.15fr .85fr; gap: 44px; align-items: center; }
+    .badge {
+      display: inline-flex; align-items: center; gap: 8px; padding: 6px 11px;
+      border-radius: 999px; background: var(--brand-soft); color: var(--brand-dark);
+      font-size: 13px; font-weight: 700; border: 1px solid #cfe1ff;
+    }
+    .badge.online { background: var(--accent-soft); color: #087e70; border-color: #c8efe7; }
+    h1 { font-size: clamp(34px, 5vw, 58px); line-height: 1.06; letter-spacing: -.045em; margin: 18px 0 16px; }
+    .lead { font-size: clamp(17px, 2vw, 20px); color: var(--muted); max-width: 640px; margin: 0 0 26px; }
+    .hero-actions { display: flex; flex-wrap: wrap; gap: 12px; }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      border: 1px solid transparent; border-radius: 11px; padding: 12px 18px;
+      font-size: 15px; font-weight: 700; cursor: pointer; text-decoration: none;
+    }
+    .btn:hover { text-decoration: none; }
+    .btn-primary { background: var(--brand); color: #fff; box-shadow: 0 10px 24px rgba(11, 103, 209, .22); }
+    .btn-primary:hover { background: var(--brand-dark); }
+    .btn-ghost { background: #fff; color: var(--ink); border-color: var(--line); }
+    .btn-ghost:hover { border-color: #b9c7d8; background: #fbfcfe; }
+    .hero-note { display: flex; flex-wrap: wrap; gap: 10px 18px; margin-top: 22px; color: var(--muted); font-size: 13px; }
+    .hero-note span { display: inline-flex; align-items: center; gap: 7px; }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); flex: 0 0 auto; }
+
+    .hero-card {
+      background: var(--surface); border: 1px solid var(--line); border-radius: 24px;
+      padding: 24px; box-shadow: var(--shadow); position: relative; overflow: hidden;
+    }
+    .hero-card::before {
+      content: ""; position: absolute; inset: 0 0 auto 0; height: 5px;
+      background: linear-gradient(90deg, var(--brand), #14b8a6);
+    }
+    .card-title { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+    .card-title b { font-size: 16px; }
+    .pill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; background: var(--accent-soft); color: #087e70; }
+    .kv { display: grid; gap: 10px; }
+    .kv div { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-bottom: 10px; border-bottom: 1px dashed var(--line); font-size: 14px; }
+    .kv div:last-child { border-bottom: 0; padding-bottom: 0; }
+    .kv span { color: var(--muted); }
+    .kv b { text-align: right; }
+    .hero-card .btn { width: 100%; margin-top: 16px; }
+
+    .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 42px auto 0; }
+    .stat { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px; }
+    .stat b { display: block; font-size: 24px; letter-spacing: -.03em; line-height: 1.2; }
+    .stat span { color: var(--muted); font-size: 12px; }
+
+    section { padding: 46px 0; }
+    .section-head { max-width: 760px; margin-bottom: 26px; }
+    .section-head h2 { font-size: clamp(26px, 3.2vw, 36px); line-height: 1.15; letter-spacing: -.035em; margin: 0 0 10px; }
+    .section-head p { color: var(--muted); margin: 0; font-size: 16px; }
+    h2[id] { scroll-margin-top: 86px; }
+    .heading-anchor {
+      display: inline-flex; align-items: center; justify-content: center;
+      min-width: 30px; min-height: 30px; vertical-align: -4px; margin-left: 8px;
+      color: inherit; opacity: .28; text-decoration: none; cursor: pointer; border-radius: 7px;
+      transition: opacity .15s ease, color .15s ease, background .15s ease;
+    }
+    h2:hover .heading-anchor { opacity: .6; }
+    .heading-anchor:hover, .heading-anchor:focus-visible { opacity: 1; color: var(--brand); background: var(--brand-soft); outline: none; }
+    .cta .heading-anchor:hover, .cta .heading-anchor:focus-visible { color: #fff; background: rgba(255, 255, 255, .14); }
+    @media (hover: none) { .heading-anchor { opacity: .5; } }
+    .sub-section { margin-top: 42px; padding-top: 36px; border-top: 1px solid var(--line); }
+    .copy-toast {
+      position: fixed; left: 50%; bottom: 28px; transform: translate(-50%, 12px);
+      background: #101828; color: #fff; font-size: 14px; font-weight: 600;
+      padding: 10px 18px; border-radius: 10px; box-shadow: 0 12px 30px rgba(16, 24, 40, .28);
+      opacity: 0; pointer-events: none; transition: opacity .18s ease, transform .18s ease; z-index: 100;
+    }
+    .copy-toast.show { opacity: 1; transform: translate(-50%, 0); }
+    .grid { display: grid; gap: 16px; }
+    .ap-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; margin-top: 12px; }
+    .ap-vendor b { display: block; font-size: 14px; margin-bottom: 2px; }
+    .ap-list { list-style: none; margin: 0; padding: 0; }
+    .card .ap-list { list-style: none; margin: 0; padding-left: 0; }
+    .ap-list li { padding: 7px 0; border-bottom: 1px solid var(--line); font-size: 14px; color: var(--muted); }
+    .ap-list li:last-child { border-bottom: 0; }
+    .grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .grid-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .card {
+      background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+      padding: 22px; box-shadow: 0 1px 2px rgba(16, 24, 40, .03);
+    }
+    .card h3 { margin: 0 0 8px; font-size: 17px; letter-spacing: -.01em; }
+    .card p { margin: 0; color: var(--muted); font-size: 14px; }
+    .icon {
+      width: 38px; height: 38px; border-radius: 11px; display: grid; place-items: center;
+      background: var(--brand-soft); color: var(--brand); margin-bottom: 14px;
+    }
+    .icon svg { width: 20px; height: 20px; }
+    .card ul { margin: 10px 0 0; padding-left: 18px; color: var(--muted); font-size: 14px; }
+    .card li { margin: 5px 0; }
+
+    .band { background: var(--surface); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+    .split { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    .free { border-color: #bfe9df; background: linear-gradient(180deg, #f3fdfa, #fff); }
+    .paid { border-color: #d8e3f2; }
+    .free h3, .paid h3 { display: flex; align-items: center; gap: 8px; }
+    .free h3::before { content: "0 ₽"; background: var(--accent); color: #fff; border-radius: 8px; padding: 3px 7px; font-size: 12px; }
+    .paid h3::before { content: "Услуги"; background: var(--surface-2); color: var(--muted); border-radius: 8px; padding: 3px 7px; font-size: 12px; }
+
+    .callout {
+      display: grid; grid-template-columns: auto 1fr; gap: 16px; align-items: start;
+      background: #fff8eb; border: 1px solid #f3ddb4; border-radius: 16px; padding: 20px;
+    }
+    .callout-icon { width: 38px; height: 38px; border-radius: 10px; background: #fdecc8; display: grid; place-items: center; color: #9a5b00; }
+    .callout h3 { margin: 0 0 4px; font-size: 16px; }
+    .callout p { margin: 0; color: #6b4a1a; font-size: 14px; }
+
+    .steps { counter-reset: step; display: grid; gap: 12px; }
+    .step {
+      counter-increment: step; display: grid; grid-template-columns: 38px 1fr; gap: 14px;
+      background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px;
+    }
+    .step::before {
+      content: counter(step); width: 38px; height: 38px; border-radius: 50%;
+      display: grid; place-items: center; background: var(--brand); color: #fff; font-weight: 800;
+    }
+    .step h3 { margin: 2px 0 4px; font-size: 16px; }
+    .step p { margin: 0; color: var(--muted); font-size: 14px; }
+
+    .code {
+      background: #0d1726; color: #d9e6f2; border-radius: 14px; padding: 18px;
+      overflow-x: auto; font-size: 12.5px; line-height: 1.65; border: 1px solid #1f324a;
+      font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+    }
+    .code code { white-space: pre; }
+    .code .c { color: #7f96ad; }
+    .table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+    table { width: 100%; border-collapse: collapse; min-width: 520px; }
+    th, td { text-align: left; padding: 12px 14px; border-bottom: 1px solid var(--line); font-size: 14px; }
+    th { background: var(--surface-2); color: #344054; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+    tr:last-child td { border-bottom: 0; }
+    td code { background: var(--surface-2); padding: 2px 5px; border-radius: 5px; font-size: 12px; }
+
+    .faq { display: grid; gap: 10px; }
+    details { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; }
+    summary { cursor: pointer; font-weight: 700; font-size: 15px; }
+    details p { margin: 10px 0 0; color: var(--muted); font-size: 14px; }
+
+    .cta {
+      background: radial-gradient(900px 300px at 20% 0%, #164f9e 0%, #0b2748 55%, #07182d 100%);
+      border-radius: 24px; padding: 40px; color: #fff; position: relative; overflow: hidden;
+    }
+    .cta::after { content: ""; position: absolute; width: 320px; height: 320px; border-radius: 50%; background: rgba(20, 184, 166, .18); right: -90px; top: -120px; filter: blur(4px); }
+    .cta h2 { font-size: clamp(26px, 3.5vw, 40px); letter-spacing: -.04em; margin: 0 0 10px; line-height: 1.12; }
+    .cta p { color: #c9d8ea; max-width: 650px; margin: 0 0 22px; font-size: 16px; }
+    .cta .btn-primary { background: #fff; color: #0b2a50; box-shadow: none; }
+    .cta .btn-primary:hover { background: #eef5ff; }
+    .cta .btn-ghost { background: transparent; color: #fff; border-color: rgba(255,255,255,.35); }
+    .cta .btn-ghost:hover { background: rgba(255,255,255,.08); }
+
+    footer { padding: 28px 0 40px; color: var(--muted); font-size: 13px; }
+    .footer-row { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; justify-content: space-between; border-top: 1px solid var(--line); padding-top: 20px; }
+    footer a { color: var(--muted); font-weight: 600; }
+    footer a:hover { color: var(--ink); }
+
+    @media (max-width: 900px) {
+      .hero-grid { grid-template-columns: 1fr; gap: 28px; }
+      .hero { padding-top: 48px; }
+      .grid-3, .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .stats { grid-template-columns: repeat(2, 1fr); }
+      .split { grid-template-columns: 1fr; }
+      .nav-links a:not(.nav-cta) { display: none; }
+    }
+    @media (max-width: 620px) {
+      .grid-2, .grid-3, .grid-4 { grid-template-columns: 1fr; }
+      .ap-grid { grid-template-columns: 1fr; gap: 14px; }
+      .cta { padding: 28px 22px; }
+      .hero-actions .btn { width: 100%; }
+      .nav { min-height: 60px; }
+      section { padding: 34px 0; }
+      .step { grid-template-columns: 32px 1fr; }
+      .step::before { width: 32px; height: 32px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+    }
+  </style>
+
+  <!-- Yandex.Metrika counter -->
+  <script type="text/javascript">
+    (function(m,e,t,r,i,k,a){
+        m[i]=m[i]||function(){(m[i].a=m[i].a||[]).push(arguments)};
+        m[i].l=1*new Date();
+        for (var j = 0; j < document.scripts.length; j++) {if (document.scripts[j].src === r) { return; }}
+        k=e.createElement(t),a=e.getElementsByTagName(t)[0],k.async=1,k.src=r,a.parentNode.insertBefore(k,a)
+    })(window, document,'script','https://mc.yandex.ru/metrika/tag.js?id=114988971', 'ym');
+
+    ym(114988971, 'init', {ssr:true, webvisor:true, clickmap:true, ecommerce:"dataLayer", referrer: document.referrer, url: location.href, accurateTrackBounce:true, trackLinks:true});
+  </script>
+  <noscript><div><img src="https://mc.yandex.ru/watch/114988971" style="position:absolute; left:-9999px;" alt="" /></div></noscript>
+  <!-- /Yandex.Metrika counter -->
+</head>
+<body>
+  <a class="skip" href="#main">Перейти к содержанию</a>
+
+  <header>
+    <div class="container nav">
+      <a class="logo" href="https://MikroSpot.ru" aria-label="MikroSpot64 — MikroSpot.ru">
+        <span class="logo-mark">M</span>
+        <span>MikroSpot64<small>MikroSpot.ru</small></span>
+      </a>
+      <nav class="nav-links" aria-label="Навигация">
+        <a href="#features">Возможности</a>
+        <a href="#free">Бесплатно</a>
+        <a href="#law">Законы РФ</a>
+        <a href="#install">Установка</a>
+        <a href="#faq">Вопросы</a>
+        <a class="nav-cta" href="https://xn----7sba7aachdbqfnhtigrl.xn--p1ai/контакты/?utm_source=mikrospot&amp;utm_medium=site&amp;utm_campaign=promo" target="_blank" rel="noopener">Заказать настройку</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero">
+      <div class="container hero-grid">
+        <div>
+          <span class="badge online">Бесплатно · Без подписки · Шлюз MikroTik</span>
+          <h1>Гостевой Wi-Fi для MikroTik без обязательного SMS и абонентской платы</h1>
+          <p class="lead">
+            <b>MikroSpot64</b> — система авторизации гостевого Wi-Fi для MikroTik HotSpot.
+            Гость подключается, звонит на ваш номер и получает доступ. Или входит по купону,
+            ваучеру либо логину. СМС можно включить, если он нужен по вашему сценарию.
+            Портал — с вашим брендом, рекламой и статистикой.
+          </p>
+          <div class="hero-actions">
+            <a class="btn btn-primary" href="#install">Как установить</a>
+            <a class="btn btn-ghost" href="#free">Почему бесплатно</a>
+          </div>
+          <div class="hero-note">
+            <span><i class="dot"></i>Один процесс</span>
+            <span><i class="dot"></i>SQLite, без обязательного облака</span>
+            <span><i class="dot"></i>Данные у вас</span>
+          </div>
+        </div>
+
+        <aside class="hero-card" aria-label="Кратко о системе">
+          <div class="card-title">
+            <b>Что внутри</b>
+            <span class="pill">standalone</span>
+          </div>
+          <div class="kv">
+            <div><span>Программа</span><b>0 ₽</b></div>
+            <div><span>Абонентская плата</span><b>нет</b></div>
+            <div><span>Ограничение гостей</span><b>нет</b></div>
+            <div><span>Основная база</span><b>SQLite</b></div>
+            <div><span>Установка</span><b>MikroTik, CHR, сервер</b></div>
+            <div><span>Работает с</span><b>MikroTik HotSpot</b></div>
+          </div>
+          <a class="btn btn-primary" href="#install">Начать установку</a>
+        </aside>
+      </div>
+
+      <div class="container stats" aria-label="Коротко о продукте">
+        <div class="stat"><b>0 ₽</b><span>стоимость программы</span></div>
+        <div class="stat"><b>1</b><span>процесс и SQLite</span></div>
+        <div class="stat"><b>4</b><span>способа входа</span></div>
+        <div class="stat"><b>ARM64 / amd64</b><span>RouterOS 7 и CHR</span></div>
+      </div>
+    </section>
+
+    <section id="for">
+      <div class="container">
+        <div class="section-head">
+          <h2>Для кого</h2>
+          <p>Гостевой Wi-Fi, где гость подключается сам, а персонал не выдаёт пароли.</p>
+        </div>
+        <div class="grid grid-4">
+          <div class="card"><div class="icon">🏨</div><h3>Отели и хостелы</h3><p>Wi-Fi в номерах и лобби, повторный вход без звонка, реклама услуг.</p></div>
+          <div class="card"><div class="icon">☕</div><h3>Кафе и рестораны</h3><p>Быстрый доступ для гостей, купоны, реклама завтраков и акций.</p></div>
+          <div class="card"><div class="icon">🌿</div><h3>Загородные клубы</h3><p>Гостевая сеть на территории, тарифы на день и мероприятия.</p></div>
+          <div class="card"><div class="icon">💼</div><h3>Коворкинги и офисы</h3><p>Доступ для резидентов и гостей, ваучеры и логины сотрудников.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="features" class="band">
+      <div class="container">
+        <div class="section-head">
+          <h2>Что умеет MikroSpot64</h2>
+          <p>Авторизация, тарифы, реклама, история, несколько филиалов и админка — в одном процессе.</p>
+        </div>
+        <div class="grid grid-3">
+          <div class="card">
+            <div class="icon">📞</div>
+            <h3>Авторизация</h3>
+            <p>Входящий звонок, купон, ваучер или логин и пароль. СМС — опционально, если нужен по требованиям.</p>
+            <ul>
+              <li>Несколько SIP-транков</li>
+              <li>Любой формат номера</li>
+              <li>Повторный вход по MAC</li>
+            </ul>
+          </div>
+          <div class="card">
+            <div class="icon">📶</div>
+            <h3>Тарифы</h3>
+            <p>Время, трафик, скорость, лимиты и повторная выдача.</p>
+            <ul>
+              <li>Скорость после лимита</li>
+              <li>Ежедневный сброс трафика</li>
+              <li>Фактическое время сессии</li>
+              <li>Свой idle-timeout</li>
+            </ul>
+          </div>
+          <div class="card">
+            <div class="icon">🖼️</div>
+            <h3>Реклама</h3>
+            <p>Баннеры на портале с показом по времени и дням недели.</p>
+            <ul>
+              <li>Меню завтраков утром</li>
+              <li>Акции по выходным</li>
+              <li>Просмотры и клики</li>
+            </ul>
+          </div>
+          <div class="card">
+            <div class="icon">🧾</div>
+            <h3>Сессии и логи</h3>
+            <p>Кто, когда, с какого устройства и на сколько подключался.</p>
+            <ul>
+              <li>Телефон, MAC, IP, NAS</li>
+              <li>Трафик и причина завершения</li>
+              <li>Фильтры и Excel</li>
+            </ul>
+          </div>
+          <div class="card">
+            <div class="icon">🏢</div>
+            <h3>Филиалы</h3>
+            <p>Несколько NAS и сетей в одной админке.</p>
+            <ul>
+              <li>Список разрешённых NAS</li>
+              <li>Отдельный RADIUS-секрет</li>
+              <li>Сеть клиентов и шлюз</li>
+              <li>Свой URL входа HotSpot</li>
+            </ul>
+          </div>
+          <div class="card">
+            <div class="icon">📊</div>
+            <h3>ClickHouse</h3>
+            <p>Опционально для NetFlow и долговременных логов.</p>
+            <ul>
+              <li>NetFlow v5, v9, IPFIX</li>
+              <li>Пакетная выгрузка</li>
+              <li>TTL и хранение</li>
+              <li>Без ClickHouse всё работает на SQLite</li>
+            </ul>
+          </div>
+          <div class="card">
+            <div class="icon">🔐</div>
+            <h3>Безопасность</h3>
+            <p>Доступ администраторов и защита данных.</p>
+            <ul>
+              <li>Роли и права</li>
+              <li>TOTP</li>
+              <li>HTTPS и CSRF</li>
+              <li>Журнал действий</li>
+            </ul>
+          </div>
+          <div class="card">
+            <div class="icon">💾</div>
+            <h3>Резервные копии</h3>
+            <p>SQLite-бэкапы и выгрузка на FTP по расписанию.</p>
+            <ul>
+              <li>Копия вручную</li>
+              <li>Хранение N последних</li>
+              <li>Шифрование пароля FTP</li>
+            </ul>
+          </div>
+          <div class="card">
+            <div class="icon">🌐</div>
+            <h3>Портал</h3>
+            <p>Русский и английский, светлая и тёмная тема.</p>
+            <ul>
+              <li>Ваш логотип и название</li>
+              <li>Шаблоны под Android, iPhone, Apple, Windows</li>
+              <li>Крупные кнопки «Продолжить»</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="sub-section">
+          <div class="section-head">
+            <h2 id="vouchers">Вход по ваучерам и купонам</h2>
+            <p>Ваучер выдаёт доступ с нуля, купон продлевает или меняет уже действующий доступ. Оба способа работают без SMS и без звонка.</p>
+          </div>
+          <div class="grid grid-2">
+            <div class="card">
+              <div class="icon">🎫</div>
+              <h3>Ваучер — логин и пароль</h3>
+              <p>Готовые учётные данные, которые администратор выдаёт на ресепшене или печатает на карточках. Гость вводит логин и пароль на портале и получает тариф, записанный в ваучере.</p>
+              <ul>
+                <li>Выпуск по одному или несколько сразу с префиксом</li>
+                <li>Тариф, срок действия и число входов</li>
+                <li>Печать карточек A5 с данными гостя и QR</li>
+                <li>Опциональная привязка к первому MAC</li>
+                <li>Отзыв ваучера и статусы: активен, использован, истёк</li>
+                <li>Пароль показывается один раз и хранится в виде хэша</li>
+              </ul>
+            </div>
+            <div class="card">
+              <div class="icon">🎟️</div>
+              <h3>Купон — код на продление</h3>
+              <p>Код, который добавляет к доступу время, трафик или скорость либо переключает на другой тариф. Применяется до входа вместе с номером телефона или в «Моей сессии» — без повторного ввода номера.</p>
+              <ul>
+                <li>Типы: время, трафик, скорость, смена тарифа</li>
+                <li>Комбинированный купон: время, трафик и скорость сразу</li>
+                <li>Скорость задаётся как 10M или 256K</li>
+                <li>Срок действия и лимит погашений</li>
+                <li>Защита от повторного применения</li>
+                <li>Новая скорость применяется к активной сессии</li>
+                <li>Коды не хранятся в открытом виде</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+
+        <div class="sub-section">
+          <div class="section-head">
+            <h2 id="scenarios">Сценарии подключения</h2>
+            <p>Гостю выдают ваучер или он сам авторизуется по номеру телефона. Дальше всё зависит от выбранного сценария.</p>
+          </div>
+          <div class="grid grid-3">
+            <div class="card">
+              <div class="icon">🎫</div>
+              <h3>Ваучер на ресепшене</h3>
+              <p>Гость получает ваучер с логином и паролем и сразу входит с нужным тарифом на время пребывания.</p>
+            </div>
+            <div class="card">
+              <div class="icon">📱</div>
+              <h3>Самостоятельно по телефону</h3>
+              <p>Гость получает базовый бесплатный тариф, затем самостоятельно активирует нужный тариф через купон, выданный на ресепшене.</p>
+            </div>
+            <div class="card">
+              <div class="icon">🔄</div>
+              <h3>Продление у администратора</h3>
+              <p>По запросу гостя администратор продлевает действие тарифа без ввода купона.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="sub-section">
+          <div class="section-head">
+            <h2 id="sms-vs-call">SMS за 10 ₽ или SIP-номер за 300 ₽ в месяц</h2>
+            <p>Авторизация по звонку обычно дешевле, чем SMS на каждом подключении. Гость звонит на ваш номер, сервер не поднимает трубку, сразу завершает вызов и сопоставляет Caller ID.</p>
+          </div>
+          <div class="grid grid-2">
+            <div class="card">
+              <h3>SMS-авторизация</h3>
+              <ul>
+                <li>до 10 ₽ за одно сообщение;</li>
+                <li>платить за каждого гостя и повторные входы;</li>
+                <li>нужен SMS-шлюз, подпись отправителя и договор;</li>
+                <li>зависимость от доставки и модерации оператора.</li>
+              </ul>
+              <p class="muted">1000 SMS по 10 ₽ — это 10 000 ₽. 10 000 SMS — 100 000 ₽.</p>
+            </div>
+            <div class="card">
+              <h3>Звонок на SIP-номер</h3>
+              <ul>
+                <li>SIP-номер — около 300 ₽ в месяц;</li>
+                <li>звонок на номер обычно входит в тариф гостя;</li>
+                <li>трубка не поднимается: сервер сразу сбрасывает вызов;</li>
+                <li>Caller ID сопоставляется автоматически;</li>
+                <li>один номер обслуживает всех гостей филиала;</li>
+                <li>SMS-шлюз не обязателен.</li>
+              </ul>
+              <p class="muted">Один номер на месяц дешевле, чем SMS на нескольких гостей. Цены и условия зависят от оператора и региона.</p>
+            </div>
+          </div>
+          <div class="callout" style="margin-top:16px">
+            <div class="callout-icon">☎</div>
+            <div>
+              <h3>Как это работает для гостя</h3>
+              <p>Гость вводит номер на портале и звонит на SIP-номер. Трубка не поднимается: сервер принимает вызов, сразу завершает его и по Caller ID открывает доступ. Гость не ждёт SMS и не вводит код.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="free">
+      <div class="container">
+        <div class="section-head">
+          <h2>Почему бесплатно</h2>
+          <p>Мы не продаём подписку. Программа бесплатная, а платные услуги по настройке — если не справитесь сами.</p>
+        </div>
+        <div class="split">
+          <div class="card free">
+            <h3>Бесплатно навсегда</h3>
+            <ul>
+              <li>портал для гостей;</li>
+              <li>авторизация по звонку, купону, ваучеру и логину;</li>
+              <li>тарифы, лимиты и скорости;</li>
+              <li>реклама с расписанием;</li>
+              <li>несколько филиалов и NAS;</li>
+              <li>история сессий и трафика;</li>
+              <li>отчёты и выгрузка в Excel;</li>
+              <li>резервные копии;</li>
+              <li>роли, TOTP и защита админки.</li>
+            </ul>
+          </div>
+          <div class="card paid">
+            <h3>Платно, если нужно</h3>
+            <ul>
+              <li>настройка MikroTik;</li>
+              <li>установка контейнера;</li>
+              <li>подключение SIP-транка;</li>
+              <li>домен и HTTPS;</li>
+              <li>миграция;</li>
+              <li>обучение;</li>
+              <li>поддержка;</li>
+              <li>нестандартные доработки.</li>
+            </ul>
+          </div>
+        </div>
+        <div class="callout" style="margin-top:16px">
+          <div class="callout-icon">₽</div>
+          <div>
+            <h3>Без абонентской платы и лимита гостей</h3>
+            <p>Нет обязательных платных модулей. В футере портала остаётся небольшая ссылка на разработчика — это наша реклама. Всё остальное — ваше.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="mikrotik" class="band">
+      <div class="container">
+        <div class="section-head">
+          <h2>Авторизация и RADIUS — на MikroTik</h2>
+          <p>MikroSpot64 создан для MikroTik HotSpot и RADIUS. Точки доступа могут быть MikroTik, UniFi, Omada или другие — если поддерживают VLAN. Это не универсальный captive portal для чужих шлюзов.</p>
+        </div>
+        <div class="grid grid-3">
+          <div class="card"><h3>RouterOS 7</h3><p>Контейнер ARM64 или amd64 прямо на роутере. Нужен USB-порт для Flash-карты или PCIe/M.2 для NVMe и достаточный диск.</p></div>
+          <div class="card"><h3>CHR и x86</h3><p>Виртуальный или физический сервер рядом с MikroTik. Подходит для старых ARM32/MIPS роутеров и случаев без USB/PCIe.</p></div>
+          <div class="card"><h3>RADIUS</h3><p>MikroTik остаётся NAS: авторизация, accounting, CoA и Disconnect. Сервис управляет доступом и лимитами.</p></div>
+        </div>
+        <div class="card" style="margin-top:16px">
+          <h3>Точки доступа: MikroTik, UniFi, Omada</h3>
+          <p>Авторизация и RADIUS работают на MikroTik. Точки доступа могут быть любые, которые поддерживают VLAN и передают гостевой трафик на шлюз MikroTik.</p>
+          <div class="ap-grid">
+            <div class="ap-vendor">
+              <b>MikroTik</b>
+              <ul class="ap-list">
+                <li>cAP ax</li>
+                <li>wAP ax</li>
+                <li>hAP ax2</li>
+                <li>mANTBox ax 15s</li>
+              </ul>
+            </div>
+            <div class="ap-vendor">
+              <b>UniFi</b>
+              <ul class="ap-list">
+                <li>U6-Pro</li>
+                <li>U6-LR</li>
+                <li>U6-Enterprise</li>
+                <li>U7-Pro</li>
+                <li>U7-Pro-Wall</li>
+                <li>U7-Outdoor</li>
+              </ul>
+            </div>
+            <div class="ap-vendor">
+              <b>Omada</b>
+              <ul class="ap-list">
+                <li>EAP772</li>
+                <li>EAP773</li>
+                <li>EAP783</li>
+                <li>EAP670</li>
+                <li>EAP650</li>
+              </ul>
+            </div>
+          </div>
+          <p class="muted" style="margin-top:10px">Примеры моделей с Wi-Fi 6/7 (AX/BE). Список не является рекомендацией к закупке — проверьте поддержку VLAN, PoE и прошивки.</p>
+        </div>
+        <div class="callout" style="margin-top:16px">
+          <div class="callout-icon">!</div>
+          <div>
+            <h3>Шлюз авторизации — MikroTik, точки доступа — любые с VLAN</h3>
+            <p>MikroTik остаётся шлюзом и RADIUS-сервером. UniFi, Omada и другие точки доступа не заменяют MikroTik в этой роли, но могут работать в гостевом VLAN.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="law">
+      <div class="container">
+        <div class="section-head">
+          <h2>Авторизация по закону РФ</h2>
+          <p>Для публичного Wi-Fi нужно идентифицировать пользователя до выхода в интернет и хранить сведения о подключениях. MikroSpot64 закрывает техническую часть.</p>
+        </div>
+        <div class="grid grid-2">
+          <div class="card">
+            <h3>Что требует закон</h3>
+            <ul>
+              <li>идентификация гостя до доступа в интернет;</li>
+              <li>хранение сведений о сессиях и трафике;</li>
+              <li>обработка персональных данных по 152-ФЗ;</li>
+              <li>уведомление Роскомнадзора как оператора персональных данных.</li>
+            </ul>
+          </div>
+          <div class="card">
+            <h3>Правовая основа</h3>
+            <ul>
+              <li><b>126-ФЗ «О связи»</b> — обязанность идентификации пользователей.</li>
+              <li><b>ПП РФ № 2606</b> — правила оказания услуг связи по передаче данных.</li>
+              <li><b>ПП РФ № 2607</b> — правила оказания телематических услуг связи.</li>
+              <li><b>152-ФЗ</b> — персональные данные, согласие, локализация и защита.</li>
+            </ul>
+            <p class="muted">ПП РФ № 758 и № 801 утратили силу в январе 2022 года. Не используйте их как актуальную правовую основу.</p>
+          </div>
+        </div>
+
+        <div class="callout" style="margin-top:16px">
+          <div class="callout-icon" style="font-size:10px;font-weight:800">SMS</div>
+          <div>
+            <h3>Когда нужна именно авторизация по СМС</h3>
+            <p>Закон требует идентификацию, а не конкретно СМС. СМС — один из способов подтвердить номер телефона. Если ваш юрист, оператор или внутренние правила требуют именно СМС-код, подключите SMS-шлюз. Если нет — используйте звонок, купон или ваучер, выданный после проверки гостя.</p>
+          </div>
+        </div>
+
+        <div class="grid grid-2" style="margin-top:16px">
+          <div class="card">
+            <h3>Что делает MikroSpot64</h3>
+            <ul>
+              <li>не пускает в интернет без авторизации;</li>
+              <li>хранит сессии, трафик, MAC, IP и время;</li>
+              <li>хранит данные на вашем оборудовании;</li>
+              <li>ограничивает доступ администраторов ролями и TOTP;</li>
+              <li>поддерживает HTTPS и журнал действий.</li>
+            </ul>
+          </div>
+          <div class="card">
+            <h3>Что остаётся владельцу</h3>
+            <ul>
+              <li>подать уведомление оператора персональных данных в Роскомнадзор;</li>
+              <li>утвердить политику и текст согласия;</li>
+              <li>определить сроки хранения;</li>
+              <li>обеспечить законность запросов к данным;</li>
+              <li>согласовать схему идентификации с юристом.</li>
+            </ul>
+          </div>
+        </div>
+        <p class="muted" style="margin-top:14px">Материал не является юридической консультацией. Конкретный порядок зависит от вашего статуса и региона.</p>
+      </div>
+    </section>
+
+    <section id="install">
+      <div class="container">
+        <div class="section-head">
+          <h2>Установка</h2>
+          <p>Три варианта: контейнер на RouterOS, CHR/x86 или отдельный сервер. После запуска откройте мастер настройки и подключите MikroTik по RADIUS.</p>
+        </div>
+
+        <div class="grid grid-2" style="margin-bottom:16px">
+          <div class="card">
+            <h3>Вариант 1. Контейнер на RouterOS 7</h3>
+            <p>Для ARM64 и amd64 роутеров. Самый компактный вариант: всё работает на MikroTik.</p>
+            <ul>
+              <li>нужен USB-порт для Flash-карты или PCIe/M.2 для NVMe;</li>
+              <li>загрузите образ <code>hotspot-auth-standalone-arm64.tar</code> или <code>...-amd64.tar</code> в Files;</li>
+              <li>создайте контейнер, veth-интерфейс и окружение;</li>
+              <li>запустите контейнер и откройте <code>http://IP:8081/setup</code>;</li>
+              <li>точные команды — в <code>deploy/routeros/container.rsc</code> из комплекта.</li>
+            </ul>
+          </div>
+          <div class="card">
+            <h3>Вариант 2. CHR или отдельный сервер</h3>
+            <p>Для старых ARM32/MIPS роутеров, больших сетей и виртуальных машин. MikroTik направляется на сервис по RADIUS.</p>
+            <ul>
+              <li>загрузите образ через <code>docker load</code>;</li>
+              <li>запустите контейнер с портами 8080, 8081, 1812, 1813, 3799, 5060;</li>
+              <li>откройте <code>http://IP:8081/setup</code>;</li>
+              <li>настройте MikroTik по RADIUS.</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="steps" style="margin-top:22px">
+          <div class="step">
+            <div>
+              <h3>Запустите сервис</h3>
+              <p>Docker-пример: каталог <code>/data</code> для SQLite и мастер-ключа, порт 8081 — только LAN.</p>
+              <div class="code"><code>docker load -i hotspot-auth-standalone-amd64.tar
+
+docker run -d --name hotspot-auth \
+  --restart unless-stopped \
+  --env-file .env \
+  -p 8080:8080 \
+  -p 127.0.0.1:8081:8081 \
+  -p 1812:1812/udp -p 1813:1813/udp -p 3799:3799/udp \
+  -p 5060:5060/udp -p 5060:5060/tcp \
+  -v /opt/mikrospot/data:/data \
+  hotspot-auth:standalone-amd64</code></div>
+            </div>
+          </div>
+          <div class="step">
+            <div>
+              <h3>Пройдите мастер настройки</h3>
+              <p>Откройте <code>http://IP-СЕРВЕРА:8081/setup</code>. Мастер создаст администратора, сохранит RADIUS-секрет и завершит первичную настройку. После этого <code>/setup</code> закрывается.</p>
+            </div>
+          </div>
+          <div class="step">
+            <div>
+              <h3>Подключите MikroTik по RADIUS</h3>
+              <p>Укажите адрес сервиса и тот же секрет, что в мастере. Разрешите CoA/Disconnect и включите RADIUS для HotSpot.</p>
+              <div class="code"><code>/radius add service=hotspot address=&lt;IP-СЕРВИСА&gt; \
+  secret="&lt;СЕКРЕТ&gt;" authentication-port=1812 accounting-port=1813
+
+/radius incoming set accept=yes port=3799
+
+/ip hotspot profile set [find name=hsprof1] \
+  use-radius=yes radius-accounting=yes radius-interim-update=10s</code></div>
+            </div>
+          </div>
+          <div class="step">
+            <div>
+              <h3>Разрешите портал до авторизации</h3>
+              <p>Добавьте адрес сервиса и домен портала в walled garden, иначе гость не увидит страницу входа.</p>
+              <div class="code"><code>/ip hotspot walled-garden ip
+add action=accept dst-address=&lt;IP-СЕРВИСА&gt;
+add action=accept dst-host=&lt;ДОМЕН-ПОРТАЛА&gt;</code></div>
+            </div>
+          </div>
+          <div class="step">
+            <div>
+              <h3>Настройте вход и тарифы</h3>
+              <p>Создайте SIP-транк для звонков, купоны или ваучеры, тарифы и рекламу. Для HTTPS используйте домен и сертификат в разделе TLS.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="section-head" style="margin-top:34px">
+          <h2 id="ports" style="font-size:24px">Порты</h2>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Порт</th><th>Протокол</th><th>Назначение</th></tr></thead>
+            <tbody>
+              <tr><td><code>8080</code></td><td>HTTP</td><td>Портал гостей, публичный API, вебхуки SMS</td></tr>
+              <tr><td><code>8081</code></td><td>HTTP</td><td>Мастер настройки и админка. Держите в LAN</td></tr>
+              <tr><td><code>1812</code></td><td>UDP</td><td>RADIUS authentication</td></tr>
+              <tr><td><code>1813</code></td><td>UDP</td><td>RADIUS accounting</td></tr>
+              <tr><td><code>3799</code></td><td>UDP</td><td>RADIUS CoA / Disconnect</td></tr>
+              <tr><td><code>5060</code></td><td>UDP/TCP</td><td>Входящие SIP-звонки</td></tr>
+              <tr><td><code>5061</code></td><td>TCP</td><td>Резерв для SIP TLS</td></tr>
+              <tr><td><code>2055</code></td><td>UDP</td><td>NetFlow, только если включён</td></tr>
+              <tr><td><code>9090</code></td><td>HTTP</td><td>Метрики Prometheus. Держите в LAN</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section id="requirements" class="band">
+      <div class="container">
+        <div class="section-head">
+          <h2>Требования</h2>
+          <p>Минимальный набор зависит от числа гостей и выбранного варианта установки.</p>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Гостей в сутки</th><th>vCPU</th><th>RAM</th><th>Диск</th><th>Вариант</th></tr></thead>
+            <tbody>
+              <tr><td>10</td><td>1</td><td>256–512 МБ</td><td>8–16 ГБ</td><td>hAP ax2 / ax3 / RB5009</td></tr>
+              <tr><td>20</td><td>1</td><td>512 МБ</td><td>16–32 ГБ</td><td>hAP ax3 / RB5009</td></tr>
+              <tr><td>50</td><td>1–2</td><td>512 МБ–1 ГБ</td><td>32–64 ГБ</td><td>RB5009 / CCR2004 / CHR</td></tr>
+              <tr><td>100</td><td>2</td><td>1–2 ГБ</td><td>64 ГБ</td><td>CCR2004 / CHR</td></tr>
+              <tr><td>500</td><td>4</td><td>4 ГБ</td><td>128–256 ГБ SSD</td><td>CHR / x86-сервер</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="grid grid-2" style="margin-top:16px">
+          <div class="card">
+            <h3>Обязательно</h3>
+            <ul>
+              <li>MikroTik RouterOS 7 ARM64/amd64 — для установки на роутер;</li>
+              <li>USB-порт для Flash-карты или PCIe/M.2 для NVMe — если ставите контейнер на роутер;</li>
+              <li>ARM64 или amd64;</li>
+              <li>SIP-транк с корректным Caller ID — для входа по звонку;</li>
+              <li>домен и сертификат — для публичного HTTPS-портала.</li>
+            </ul>
+          </div>
+          <div class="card">
+            <h3>Не обязательно</h3>
+            <ul>
+              <li>SMS-шлюз;</li>
+              <li>ClickHouse;</li>
+              <li>PostgreSQL, Redis, внешние очереди;</li>
+              <li>облако и абонентская плата.</li>
+            </ul>
+          </div>
+        </div>
+        <div class="callout" style="margin-top:16px">
+          <div class="callout-icon" style="font-size:9px;font-weight:800">USB</div>
+          <div>
+            <h3>Если ставите контейнер прямо на MikroTik</h3>
+            <p>Нужен USB-порт для Flash-карты/накопителя или PCIe/M.2 слот для NVMe SSD. Без такого накопителя контейнеру и базе негде разместиться. В этом случае установите систему на CHR, VPS или отдельный сервер — MikroTik будет работать как NAS по RADIUS.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="limitations">
+      <div class="container">
+        <div class="section-head">
+          <h2>Ограничения</h2>
+          <p>Чтобы не было сюрпризов при выборе решения.</p>
+        </div>
+        <div class="grid grid-3">
+          <div class="card"><h3>Шлюз — MikroTik</h3><p>Авторизация и RADIUS работают на MikroTik. Точки доступа могут быть UniFi, Omada и другие с VLAN. Другие шлюзы авторизации не поддерживаются.</p></div>
+          <div class="card"><h3>ARM32 и MIPS</h3><p>Контейнер не работает на старых архитектурах. Нужен ARM64/amd64, CHR или внешний сервер.</p></div>
+          <div class="card"><h3>Звонок требует SIP</h3><p>Нужен SIP-транк и корректный Caller ID. SMS — опционально.</p></div>
+          <div class="card"><h3>HTTPS</h3><p>Для публичного портала нужен домен и сертификат.</p></div>
+          <div class="card"><h3>FTP</h3><p>Передаёт данные без шифрования. Используйте доверенную сеть или VPN.</p></div>
+          <div class="card"><h3>MAC можно подделать</h3><p>Подтверждение по MAC удобно, но это гостевой сценарий, а не строгая идентификация.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="faq" class="band">
+      <div class="container">
+        <div class="section-head">
+          <h2>Частые вопросы</h2>
+        </div>
+        <div class="faq">
+          <details>
+            <summary>Это действительно бесплатно?</summary>
+            <p>Да. Программа бесплатна: без абонентской платы, без лимита гостей и без обязательных платных модулей. Платить нужно только за настройку и внедрение, если вы не хотите делать это сами.</p>
+          </details>
+          <details>
+            <summary>Нужен ли SMS-шлюз?</summary>
+            <p>Нет. Закон требует идентификацию пользователя, а не конкретно SMS. Основной сценарий — входящий звонок. Если ваш юрист или оператор требует именно SMS-код, SMS можно подключить опционально.</p>
+          </details>
+          <details>
+            <summary>Нужен ли ClickHouse?</summary>
+            <p>Нет. Основная база — SQLite. ClickHouse подключается только для NetFlow и долговременных логов.</p>
+          </details>
+          <details>
+            <summary>Подойдёт ли старый MikroTik?</summary>
+            <p>Если роутер ARM32 или MIPS, контейнер на нём не запустится. Поставьте систему на CHR, VPS или отдельный сервер, а MikroTik направьте на неё по RADIUS.</p>
+          </details>
+          <details>
+            <summary>Где взять образ и инструкции?</summary>
+            <p>Комплект поставки содержит образы ARM64/amd64, скрипты RouterOS и инструкции. Для самостоятельной установки используйте раздел «Установка»; если нужен результат под ключ — закажите настройку.</p>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <section id="contact">
+      <div class="container">
+        <div class="cta">
+          <h2>Проверим ваш MikroTik и покажем, как это будет работать</h2>
+          <p>Настроим HotSpot, SIP-номер телефона, портал, HTTPS и рекламу. Или можете развернуть самостоятельно. В любом случае программа останется бесплатной.</p>
+          <div class="hero-actions">
+            <a class="btn btn-primary" href="https://xn----7sba7aachdbqfnhtigrl.xn--p1ai/контакты/?utm_source=mikrospot&amp;utm_medium=site&amp;utm_campaign=cta" target="_blank" rel="noopener">Заказать настройку</a>
+            <a class="btn btn-ghost" href="#install">Поставить самостоятельно</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container footer-row">
+      <span><b>MikroSpot64</b> · Разработка систем бесшовного WiFi и авторизации · <a href="https://MikroSpot.ru">MikroSpot.ru</a></span>
+      <span><a href="https://xn----7sba7aachdbqfnhtigrl.xn--p1ai/контакты/?utm_source=mikrospot&amp;utm_medium=site&amp;utm_campaign=footer" target="_blank" rel="noopener">настройка-микротик.рф</a></span>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      var icon = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>';
+      var toast;
+
+      function showToast(text) {
+        if (!toast) {
+          toast = document.createElement('div');
+          toast.className = 'copy-toast';
+          toast.setAttribute('role', 'status');
+          toast.setAttribute('aria-live', 'polite');
+          document.body.appendChild(toast);
+        }
+        toast.textContent = text;
+        toast.classList.add('show');
+        clearTimeout(showToast.timer);
+        showToast.timer = setTimeout(function () { toast.classList.remove('show'); }, 1800);
+      }
+
+      function legacyCopy(text) {
+        var area = document.createElement('textarea');
+        area.value = text;
+        area.setAttribute('readonly', '');
+        area.style.cssText = 'position:fixed;top:-1000px;left:-1000px;opacity:0';
+        document.body.appendChild(area);
+        area.select();
+        try {
+          return document.execCommand('copy');
+        } catch (err) {
+          return false;
+        } finally {
+          area.remove();
+        }
+      }
+
+      function copyText(text) {
+        if (navigator.clipboard && window.isSecureContext) {
+          return navigator.clipboard.writeText(text).catch(function () {
+            if (legacyCopy(text)) return;
+            throw new Error('copy failed');
+          });
+        }
+        return legacyCopy(text) ? Promise.resolve() : Promise.reject(new Error('copy failed'));
+      }
+
+      function urlFor(id) {
+        var url = new URL(location.href);
+        url.hash = id;
+        return url.toString();
+      }
+
+      document.querySelectorAll('main h2').forEach(function (h2) {
+        var id = h2.id;
+        if (!id) {
+          var section = h2.closest('section[id]');
+          if (section && !section.hasAttribute('data-anchor-target')) {
+            id = section.id;
+            section.setAttribute('data-anchor-target', '');
+          }
+        }
+        if (!id) return;
+
+        var link = document.createElement('a');
+        link.className = 'heading-anchor';
+        link.href = '#' + id;
+        link.title = 'Скопировать ссылку на раздел';
+        link.setAttribute('aria-label', 'Скопировать ссылку на раздел');
+        link.innerHTML = icon;
+        link.addEventListener('click', function (event) {
+          event.preventDefault();
+          try { history.replaceState(null, '', '#' + id); } catch (err) { location.hash = id; }
+          copyText(urlFor(id))
+            .then(function () { showToast('Ссылка скопирована'); })
+            .catch(function () { showToast('Ссылка в адресной строке'); });
+        });
+        h2.appendChild(link);
+      });
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,88 @@
+{{define "page"}}{{template "head" .}}
+{{template "admin_header" .}}
+<main class="container wide">
+  {{template "flash" .}}
+  <h1>Администраторы системы</h1>
+  <p class="muted">Роль задаёт набор прав по умолчанию. В карточке администратора можно точечно указать для каждого раздела: нет доступа, просмотр или изменение. У роли «оператор» нет доступа к SIP, удаления пользователей и отключения тарифов.</p>
+
+  <section class="card">
+    <h2>Добавить администратора</h2>
+    <form method="post" action="/admins/create" class="form grid-form">
+      <input type="hidden" name="csrf" value="{{.CSRF}}">
+      <label>Логин <input name="login" required minlength="3" maxlength="32" pattern="[A-Za-z0-9._-]+" placeholder="operator1"></label>
+      <label>Пароль <input name="password" type="password" required minlength="12" placeholder="минимум 12 символов"></label>
+      <label>Роль
+        <select name="role">
+          {{range .Roles}}<option value="{{.Code}}">{{.Title}}</option>{{end}}
+        </select>
+      </label>
+      <div class="form-actions"><button class="btn primary" type="submit">Создать</button></div>
+    </form>
+  </section>
+
+  <section class="card">
+    <h2>Список администраторов</h2>
+    {{if .Admins}}
+    <table class="table">
+      <thead><tr><th>Логин</th><th>Роль</th><th>Статус</th><th>Создан</th><th></th></tr></thead>
+      <tbody>
+      {{range .Admins}}
+        {{$a := .}}
+        <tr>
+          <td><code>{{.Login}}</code>{{if .IsSelf}} <span class="pill ok">это вы</span>{{end}}</td>
+          <td>{{.Role}}</td>
+          <td>{{if .Disabled}}<span class="pill">заблокирован</span>{{else}}<span class="pill ok">активен</span>{{end}}</td>
+          <td class="nowrap">{{ts .CreatedAt}}</td>
+          <td class="actions">
+            <details class="inline-edit"><summary class="btn small ghost">Права и пароль</summary>
+              <form method="post" action="/admins/save" class="form">
+                <input type="hidden" name="csrf" value="{{$.CSRF}}">
+                <input type="hidden" name="id" value="{{.ID}}">
+                <label>Роль
+                  <select name="role">
+                    {{range $.Roles}}<option value="{{.Code}}" {{if eq .Code $a.Role}}selected{{end}}>{{.Title}}</option>{{end}}
+                  </select>
+                </label>
+                <label class="check"><input type="checkbox" name="disabled" {{if .Disabled}}checked{{end}}> <span>Заблокировать вход</span></label>
+                <label class="check"><input type="checkbox" name="reset_perms"> <span>Сбросить права к роли</span></label>
+                <fieldset>
+                  <legend>Доступ к разделам</legend>
+                  <div class="field-grid">
+                    {{range $.Sections}}
+                      {{$level := index $a.Effective .Code}}
+                      <label>{{.Title}}
+                        <select name="perm_{{.Code}}">
+                          <option value="" {{if eq $level ""}}selected{{end}}>нет доступа</option>
+                          <option value="view" {{if eq $level "view"}}selected{{end}}>просмотр</option>
+                          <option value="edit" {{if eq $level "edit"}}selected{{end}}>изменение</option>
+                        </select>
+                      </label>
+                    {{end}}
+                  </div>
+                </fieldset>
+                <button class="btn primary small" type="submit">Сохранить</button>
+              </form>
+              <form method="post" action="/admins/password" class="form">
+                <input type="hidden" name="csrf" value="{{$.CSRF}}">
+                <input type="hidden" name="id" value="{{.ID}}">
+                <label>Новый пароль <input name="password" type="password" minlength="12" required placeholder="минимум 12 символов"></label>
+                <button class="btn small" type="submit">Сменить пароль</button>
+              </form>
+            </details>
+            {{if not .IsSelf}}
+            <form method="post" action="/admins/delete" class="inline" onsubmit="return confirm('Удалить администратора {{.Login}}?')">
+              <input type="hidden" name="csrf" value="{{$.CSRF}}">
+              <input type="hidden" name="id" value="{{.ID}}">
+              <button class="btn small danger" type="submit">Удалить</button>
+            </form>
+            {{end}}
+          </td>
+        </tr>
+      {{end}}
+      </tbody>
+    </table>
+    {{else}}<p class="muted">Администраторов нет.</p>{{end}}
+  </section>
+</main>
+{{template "foot" .}}
+{{end}}

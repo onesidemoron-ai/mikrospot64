@@ -1,0 +1,56 @@
+:root {
+  --bg: #0b1220;
+  --card: #111a2b;
+  --ink: #e5edf7;
+  --muted: #94a3b8;
+  --line: #223047;
+  --brand: #2563eb;
+  --brand-dark: #1d4ed8;
+  --ok: #4ade80;
+  --ok-bg: #12351f;
+  --danger: #f87171;
+  --danger-bg: #3b1418;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body {
+  margin: 0;
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: var(--bg);
+  color: var(--ink);
+  font: 15px/1.5 "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
+}
+.box {
+  width: 100%;
+  max-width: 440px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 26px 24px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .3);
+}
+.mark { width: 52px; height: 52px; margin: 0 auto 14px; border-radius: 50%; display: grid; place-items: center; background: #1e3a5f; color: #bfdbfe; font-size: 28px; font-weight: 800; }
+h1 { margin: 0 0 8px; font-size: 22px; line-height: 1.25; }
+p { margin: 0 0 10px; color: var(--muted); }
+a { color: #93c5fd; }
+.btn {
+  display: inline-block; width: 100%; margin-top: 16px; padding: 12px 18px;
+  border-radius: 10px; background: var(--brand); color: #fff; text-align: center;
+  text-decoration: none; font-weight: 700; border: 0; cursor: pointer; font: inherit;
+}
+.btn:hover { background: var(--brand-dark); }
+.btn.ghost { background: transparent; border: 1px solid var(--line); color: var(--ink); }
+.hint { margin-top: 14px; font-size: 13px; color: var(--muted); word-break: break-all; }
+.kv { display: grid; gap: 8px; margin: 14px 0; }
+.kv div { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-bottom: 1px dashed var(--line); }
+.kv span { color: var(--muted); }
+.kv b { text-align: right; }
+code { background: #1c2940; color: #dbeafe; border-radius: 6px; padding: 1px 6px; }
+.error { background: var(--danger-bg); color: #fca5a5; border-radius: 8px; padding: 10px; }
+.ok { background: var(--ok-bg); color: #86efac; border-radius: 8px; padding: 10px; }
+label { display: grid; gap: 6px; margin: 10px 0; font-weight: 600; }
+input { width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); font: inherit; }

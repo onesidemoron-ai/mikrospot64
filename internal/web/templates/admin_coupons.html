@@ -1,0 +1,81 @@
+{{define "page"}}{{template "head" .}}
+{{template "admin_header" .}}
+<main class="container wide">
+  {{template "flash" .}}
+  <h1>Купоны</h1>
+
+  <section class="card">
+    <h2>Создать купоны</h2>
+    <form method="post" action="/coupons/create" class="form grid-form">
+      <input type="hidden" name="csrf" value="{{.CSRF}}">
+      <label>Тип
+        <select name="type" id="coupon-type">
+          <option value="combo">комбинированный: время + трафик + скорость</option>
+          <option value="time">дополнительное время</option>
+          <option value="traffic">дополнительный трафик</option>
+          <option value="speed">повышение скорости</option>
+          <option value="plan">смена тарифа</option>
+        </select>
+      </label>
+      <label>Часов <input name="value_hours" inputmode="decimal" placeholder="24"></label>
+      <label>ГБ <input name="value_gb" inputmode="decimal" placeholder="10"></label>
+      <label>Скорость (10M / 256K) <input name="value_kbps" placeholder="10M или 256K"></label>
+      <label>Тариф для смены
+        <select name="plan_id">
+          <option value="">—</option>
+          {{range .Plans}}<option value="{{.ID}}">{{.Name}}</option>{{end}}
+        </select>
+      </label>
+      <label>Количество <input name="count" inputmode="numeric" value="1"></label>
+      <label>Срок действия, дней <input name="valid_days" inputmode="numeric" placeholder="0 = бессрочно"></label>
+      <p class="muted wide">Для комбинированного купона заполните время, трафик и скорость — применятся все заполненные значения. Для остальных типов используется только соответствующее поле.</p>
+      <div class="form-actions"><button class="btn primary" type="submit">Создать</button></div>
+    </form>
+  </section>
+
+  <section class="card">
+    <h2>Купоны</h2>
+    {{if .Coupons}}
+    <table class="table compact">
+      <thead><tr><th>ID</th><th>Тип</th><th>Значение</th><th>Использований</th><th>Состояние</th><th>Действует до</th><th>Создан</th><th>Использован</th><th>Кем</th><th></th></tr></thead>
+      <tbody>
+      {{range .Coupons}}
+        {{$st := couponStatus . $.Now}}
+        <tr>
+          <td><code>{{.ID}}</code></td>
+          <td>{{statusName .Type}}</td>
+          <td>
+            {{if eq .Type "combo"}}
+              {{if .AddTimeSec}}время {{.AddTimeSec | duration}}{{end}}
+              {{if .AddTrafficBytes}}{{if .AddTimeSec}} · {{end}}трафик {{.AddTrafficBytes | bytes}}{{end}}
+              {{if .SpeedDownKbps}}{{if or .AddTimeSec .AddTrafficBytes}} · {{end}}скорость {{rateHuman .SpeedDownKbps}}{{end}}
+            {{else if eq .Type "time"}}{{.Value | duration}}
+            {{else if eq .Type "traffic"}}{{.Value | bytes}}
+            {{else if eq .Type "speed"}}{{rateHuman (intValue .Value)}}
+            {{else}}{{.PlanID}}{{end}}
+          </td>
+          <td>{{.UsedCount}} / {{.MaxUses}}</td>
+          <td><span class="pill {{if eq $st "active"}}ok{{else if eq $st "revoked"}}danger{{end}}">{{statusName $st}}</span></td>
+          <td>{{if .ValidTo}}{{ts .ValidTo}}{{else}}бессрочно{{end}}</td>
+          <td class="nowrap">{{ts .CreatedAt}}</td>
+          <td>{{if .UsedAt}}{{ts .UsedAt}}{{else}}—{{end}}</td>
+          <td>{{if .UsedBy}}{{.UsedBy}}<br><span class="muted small-text">{{.UsedResult}}</span>{{else}}—{{end}}</td>
+          <td class="actions">
+            {{if ne $st "revoked"}}
+            <form method="post" action="/coupons/revoke" class="inline" onsubmit="return confirm('Отключить купон?')">
+              <input type="hidden" name="csrf" value="{{$.CSRF}}">
+              <input type="hidden" name="id" value="{{.ID}}">
+              <button class="btn small danger" type="submit">Отключить</button>
+            </form>
+            {{else}}<span class="muted">отключён</span>{{end}}
+          </td>
+        </tr>
+      {{end}}
+      </tbody>
+    </table>
+    <p class="muted">Коды купонов имеют формат <code>XXX-XXX-XXX</code> и не хранятся в открытом виде — показываются только при создании.</p>
+    {{else}}<p class="muted">Купонов пока нет.</p>{{end}}
+  </section>
+</main>
+{{template "foot" .}}
+{{end}}
