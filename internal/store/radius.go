@@ -224,7 +224,7 @@ func (s *Store) ListActiveSessions(limit int) ([]model.RadiusSession, error) {
 		limit = 200
 	}
 	rows, err := s.db.Query(`SELECT `+sessionColumns+` FROM radius_sessions WHERE active = 1
-		ORDER BY updated_at DESC LIMIT ?`, limit)
+		ORDER BY started_at ASC, rowid ASC LIMIT ?`, limit)
 	if err != nil {
 		return nil, err
 	}
