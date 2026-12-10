@@ -231,6 +231,8 @@ func TestNormalizeCouponCode(t *testing.T) {
 		"abc-def-ghi":           "ABC-DEF-GHI",
 		"abcdefghi":             "ABC-DEF-GHI",
 		"abc def ghi":           "ABC-DEF-GHI",
+		"phd\u2013mj5\u2013y5h": "PHD-MJ5-Y5H",
+		"РНD-МJ5-У5Н":           "PHD-MJ5-Y5H",
 		"CPN-ABCDEFGH-12345678": "CPN-ABCDEFGH-12345678",
 	}
 	for in, want := range cases {
@@ -262,7 +264,7 @@ func TestComboCouponAppliesTimeAndSpeed(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	code := "CPN-COMBO-1"
+	code := "CPN-COMBO-12345678"
 	coupon := model.Coupon{
 		ID: "c_combo", CodeHMAC: security.HMAC(cfg.MasterKey, code), CodeHash: security.HashSecret(code),
 		Type: model.CouponCombo, AddTimeSec: 8 * 3600, SpeedDownKbps: 2048, SpeedUpKbps: 2048,

@@ -654,7 +654,7 @@ func (s *Server) requireAdminAPI(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		admin, sess, ok := s.currentAdmin(r)
 		if !ok {
-			s.writeError(w, r, http.StatusUnauthorized, "unauthorized", "admin authentication required")
+			s.writeError(w, r, http.StatusUnauthorized, "unauthorized", "Требуется авторизация администратора.")
 			return
 		}
 		if r.Method != http.MethodGet {
@@ -663,12 +663,12 @@ func (s *Server) requireAdminAPI(next http.HandlerFunc) http.HandlerFunc {
 				token = r.FormValue("csrf")
 			}
 			if subtle.ConstantTimeCompare([]byte(token), []byte(sess.CSRF)) != 1 {
-				s.writeError(w, r, http.StatusForbidden, "csrf_invalid", "invalid CSRF token")
+				s.writeError(w, r, http.StatusForbidden, "csrf_invalid", "Неверный CSRF-токен.")
 				return
 			}
 		}
 		if !s.adminAllowed(admin, r) {
-			s.writeError(w, r, http.StatusForbidden, "forbidden", "insufficient permissions")
+			s.writeError(w, r, http.StatusForbidden, "forbidden", "Недостаточно прав.")
 			return
 		}
 		ctx := context.WithValue(r.Context(), ctxAdmin, admin)
@@ -903,7 +903,7 @@ func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleReady(w http.ResponseWriter, r *http.Request) {
 	if err := s.store.Ping(r.Context()); err != nil {
-		s.writeError(w, r, http.StatusServiceUnavailable, "db_unavailable", "database is not ready")
+		s.writeError(w, r, http.StatusServiceUnavailable, "db_unavailable", "База данных ещё не готова.")
 		return
 	}
 	if !s.store.SetupComplete() {
@@ -926,7 +926,7 @@ func (s *Server) handleSMSWebhook(w http.ResponseWriter, r *http.Request) {
 			break
 		}
 		if len(body) > 1<<20 {
-			s.writeError(w, r, http.StatusRequestEntityTooLarge, "too_large", "payload too large")
+			s.writeError(w, r, http.StatusRequestEntityTooLarge, "too_large", "Слишком большой запрос.")
 			return
 		}
 	}

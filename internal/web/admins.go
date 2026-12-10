@@ -36,7 +36,7 @@ type adminRow struct {
 func (s *Server) adminAdmins(w http.ResponseWriter, r *http.Request) {
 	admins, err := s.store.ListAdmins()
 	if err != nil {
-		s.writeError(w, r, http.StatusInternalServerError, "internal_error", "cannot load administrators")
+		s.writeError(w, r, http.StatusInternalServerError, "internal_error", "Не удалось загрузить администраторов.")
 		return
 	}
 	current, _, _ := s.currentAdmin(r)

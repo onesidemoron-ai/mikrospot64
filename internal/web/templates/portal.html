@@ -281,6 +281,26 @@
   function show(id) { var e = $(id); if (!e) return; e.hidden = false; e.style.display = ''; }
   function hide(id) { var e = $(id); if (!e) return; e.hidden = true; e.style.display = 'none'; }
   function err(id, msg) { var e = $(id); if (!msg) { e.hidden = true; return; } e.textContent = msg; e.hidden = false; if (/тариф|трафик|plan/i.test(msg)) { var p = $('plans'); if (p) p.scrollIntoView({ behavior: 'smooth', block: 'center' }); } }
+
+  function initCouponInput(id) {
+    var el = $(id);
+    if (!el) return;
+    el.setAttribute('autocapitalize', 'characters');
+    el.setAttribute('spellcheck', 'false');
+    el.setAttribute('maxlength', '11');
+    function apply() {
+      var map = {'А':'A','В':'B','Е':'E','К':'K','М':'M','Н':'H','О':'O','Р':'P','С':'C','Т':'T','У':'Y','Х':'X','З':'3','Ч':'4'};
+      var raw = el.value.toUpperCase().replace(/[АВЕКМНОРСТУХЗЧ]/g, function (c) { return map[c] || c; }).replace(/[^A-Z0-9]/g, '').slice(0, 9);
+      var parts = [];
+      for (var i = 0; i < raw.length; i += 3) parts.push(raw.slice(i, i + 3));
+      el.value = parts.join('-');
+    }
+    el.addEventListener('input', apply);
+    apply();
+  }
+  initCouponInput('coupon-code-main');
+  initCouponInput('session-coupon');
+  initCouponInput('ended-coupon');
   function fmt(sec) { sec = Math.max(0, Math.floor(sec)); return Math.floor(sec/60) + ':' + ('0' + (sec%60)).slice(-2); }
 
   var phoneInput = $('phone');

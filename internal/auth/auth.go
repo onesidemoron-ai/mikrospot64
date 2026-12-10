@@ -925,11 +925,51 @@ func nextDailyReset(now int64, loc *time.Location, minute int) int64 {
 	return boundary.Unix()
 }
 
+func couponLookalike(r rune) rune {
+	switch r {
+	case 'А':
+		return 'A'
+	case 'В':
+		return 'B'
+	case 'Е':
+		return 'E'
+	case 'К':
+		return 'K'
+	case 'М':
+		return 'M'
+	case 'Н':
+		return 'H'
+	case 'О':
+		return 'O'
+	case 'Р':
+		return 'P'
+	case 'С':
+		return 'C'
+	case 'Т':
+		return 'T'
+	case 'У':
+		return 'Y'
+	case 'Х':
+		return 'X'
+	case 'З':
+		return '3'
+	case 'Ч':
+		return '4'
+	}
+	return r
+}
+
 func normalizeCouponCode(code string) string {
 	code = strings.ToUpper(strings.TrimSpace(code))
-	code = strings.ReplaceAll(code, " ", "")
-	if len(code) == 9 && !strings.Contains(code, "-") {
-		return code[0:3] + "-" + code[3:6] + "-" + code[6:9]
+	compact := strings.Map(func(r rune) rune {
+		r = couponLookalike(r)
+		if (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') {
+			return r
+		}
+		return -1
+	}, code)
+	if len(compact) == 9 {
+		return compact[0:3] + "-" + compact[3:6] + "-" + compact[6:9]
 	}
 	return code
 }

@@ -234,11 +234,11 @@ type startRequest struct {
 func (s *Server) apiAuthStart(w http.ResponseWriter, r *http.Request) {
 	var req startRequest
 	if err := decodeJSON(r, &req); err != nil {
-		s.writeError(w, r, http.StatusBadRequest, "bad_request", "invalid JSON body")
+		s.writeError(w, r, http.StatusBadRequest, "bad_request", "Некорректный запрос.")
 		return
 	}
 	if !req.Consent {
-		s.writeError(w, r, http.StatusBadRequest, "consent_required", "phone processing consent is required")
+		s.writeError(w, r, http.StatusBadRequest, "consent_required", "Подтвердите согласие на обработку номера.")
 		return
 	}
 	// A direct visit to the portal has no MAC in the URL. The phone
@@ -288,7 +288,7 @@ func (s *Server) apiAuthStart(w http.ResponseWriter, r *http.Request) {
 	switch method {
 	case model.MethodCall:
 		if !s.cfg.SIPEnabled {
-			s.writeError(w, r, http.StatusServiceUnavailable, "call_unavailable", "call authorization is disabled")
+			s.writeError(w, r, http.StatusServiceUnavailable, "call_unavailable", "Авторизация звонком отключена.")
 			return
 		}
 		call, err := s.auth.StartCall(req.Phone, ip, mac)
@@ -355,7 +355,7 @@ func (s *Server) apiAuthStart(w http.ResponseWriter, r *http.Request) {
 			"expires_in": expires,
 		})
 	default:
-		s.writeError(w, r, http.StatusBadRequest, "bad_request", "unknown auth method")
+		s.writeError(w, r, http.StatusBadRequest, "bad_request", "Неизвестный способ авторизации.")
 	}
 }
 
@@ -364,27 +364,27 @@ func (s *Server) writeAuthError(w http.ResponseWriter, r *http.Request, err erro
 	var noPlan *auth.NoActivePlanError
 	switch {
 	case errors.Is(err, auth.ErrInvalidPhone):
-		s.writeError(w, r, http.StatusBadRequest, "phone_invalid", "invalid phone number")
+		s.writeError(w, r, http.StatusBadRequest, "phone_invalid", "Введите корректный номер телефона.")
 	case errors.Is(err, auth.ErrRateLimited):
 		s.writeError(w, r, http.StatusTooManyRequests, "rate_limited",
 			"Слишком много попыток. Подождите немного или обратитесь к администратору.")
 	case errors.Is(err, auth.ErrNoTrunk):
-		s.writeError(w, r, http.StatusServiceUnavailable, "call_unavailable", "call authorization is not configured")
+		s.writeError(w, r, http.StatusServiceUnavailable, "call_unavailable", "Авторизация звонком не настроена.")
 	case errors.Is(err, auth.ErrSMSUnavailable):
 		s.writeError(w, r, http.StatusServiceUnavailable, "sms_unavailable",
 			"Не удалось отправить SMS. Обратитесь к администратору для получения кода.")
 	case errors.Is(err, auth.ErrInvalidCode):
-		s.writeError(w, r, http.StatusBadRequest, "otp_invalid", "invalid code")
+		s.writeError(w, r, http.StatusBadRequest, "otp_invalid", "Неверный код.")
 	case errors.Is(err, auth.ErrExpired):
-		s.writeError(w, r, http.StatusGone, "call_expired", "request expired")
+		s.writeError(w, r, http.StatusGone, "call_expired", "Срок действия запроса истёк.")
 	case errors.Is(err, auth.ErrTooManyTries):
-		s.writeError(w, r, http.StatusTooManyRequests, "too_many_attempts", "too many attempts")
+		s.writeError(w, r, http.StatusTooManyRequests, "too_many_attempts", "Слишком много попыток.")
 	case errors.Is(err, auth.ErrNotFound):
-		s.writeError(w, r, http.StatusNotFound, "not_found", "request not found")
+		s.writeError(w, r, http.StatusNotFound, "not_found", "Запрос не найден.")
 	case errors.Is(err, auth.ErrVoucherInvalid):
 		s.writeError(w, r, http.StatusForbidden, "voucher_invalid", "Неверный логин или пароль, либо ваучер недоступен.")
 	case errors.Is(err, auth.ErrCouponInvalid):
-		s.writeError(w, r, http.StatusBadRequest, "coupon_invalid", "coupon is invalid or expired")
+		s.writeError(w, r, http.StatusBadRequest, "coupon_invalid", "Купон недействителен, уже использован или истёк.")
 	case errors.As(err, &cooldown):
 		s.writeError(w, r, http.StatusTooManyRequests, "reuse_cooldown",
 			"Повторное подключение по тарифу будет доступно в "+
@@ -403,7 +403,7 @@ func (s *Server) writeAuthError(w http.ResponseWriter, r *http.Request, err erro
 			"Тариф закончился или закончился трафик. Выберите новый тариф и оплатите его у администратора.")
 	default:
 		s.log.Error("public api", "err", err, "path", r.URL.Path, "request_id", requestID(r))
-		s.writeError(w, r, http.StatusInternalServerError, "internal_error", "internal error")
+		s.writeError(w, r, http.StatusInternalServerError, "internal_error", "Внутренняя ошибка. Попробуйте позже.")
 	}
 }
 
@@ -416,11 +416,11 @@ type verifyRequest struct {
 func (s *Server) apiAuthVerify(w http.ResponseWriter, r *http.Request) {
 	var req verifyRequest
 	if err := decodeJSON(r, &req); err != nil {
-		s.writeError(w, r, http.StatusBadRequest, "bad_request", "invalid JSON body")
+		s.writeError(w, r, http.StatusBadRequest, "bad_request", "Некорректный запрос.")
 		return
 	}
 	if strings.TrimSpace(req.RequestID) == "" || strings.TrimSpace(req.Code) == "" {
-		s.writeError(w, r, http.StatusBadRequest, "bad_request", "request_id and code are required")
+		s.writeError(w, r, http.StatusBadRequest, "bad_request", "Укажите ID запроса и код.")
 		return
 	}
 	grant, err := s.auth.VerifySMS(req.RequestID, req.Code, s.macHash(req.MAC))
@@ -431,7 +431,7 @@ func (s *Server) apiAuthVerify(w http.ResponseWriter, r *http.Request) {
 	s.rememberGrantUA(r, grant)
 	cred, err := s.auth.CredentialsForGrant(grant)
 	if err != nil {
-		s.writeError(w, r, http.StatusInternalServerError, "internal_error", "cannot issue credentials")
+		s.writeError(w, r, http.StatusInternalServerError, "internal_error", "Не удалось выдать доступ. Попробуйте позже.")
 		return
 	}
 	sessionToken := s.setGrantCookie(w, grant.ID, grant.ExpiresAt)
@@ -455,7 +455,7 @@ func (s *Server) adDueForGrant(g model.Grant) bool {
 func (s *Server) apiAuthStatus(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	if id == "" {
-		s.writeError(w, r, http.StatusBadRequest, "bad_request", "request id is required")
+		s.writeError(w, r, http.StatusBadRequest, "bad_request", "Укажите ID запроса.")
 		return
 	}
 	var (
@@ -523,7 +523,7 @@ type resendRequest struct {
 func (s *Server) apiAuthResend(w http.ResponseWriter, r *http.Request) {
 	var req resendRequest
 	if err := decodeJSON(r, &req); err != nil {
-		s.writeError(w, r, http.StatusBadRequest, "bad_request", "invalid JSON body")
+		s.writeError(w, r, http.StatusBadRequest, "bad_request", "Некорректный запрос.")
 		return
 	}
 	updated, err := s.auth.ResendSMS(req.RequestID)
@@ -552,7 +552,7 @@ type voucherRequest struct {
 func (s *Server) apiAuthVoucher(w http.ResponseWriter, r *http.Request) {
 	var req voucherRequest
 	if err := decodeJSON(r, &req); err != nil {
-		s.writeError(w, r, http.StatusBadRequest, "bad_request", "invalid JSON body")
+		s.writeError(w, r, http.StatusBadRequest, "bad_request", "Некорректный запрос.")
 		return
 	}
 	if !s.checkPortalMACOptional(w, r, req.MAC) {
@@ -566,7 +566,7 @@ func (s *Server) apiAuthVoucher(w http.ResponseWriter, r *http.Request) {
 	s.rememberGrantUA(r, grant)
 	cred, err := s.auth.CredentialsForGrant(grant)
 	if err != nil {
-		s.writeError(w, r, http.StatusInternalServerError, "internal_error", "cannot issue credentials")
+		s.writeError(w, r, http.StatusInternalServerError, "internal_error", "Не удалось выдать доступ. Попробуйте позже.")
 		return
 	}
 	sessionToken := s.setGrantCookie(w, grant.ID, grant.ExpiresAt)
@@ -599,12 +599,12 @@ func (s *Server) apiCouponRedeem(w http.ResponseWriter, r *http.Request) {
 		userID = sess.UserID
 	}
 	if userID == "" {
-		s.writeError(w, r, http.StatusUnauthorized, "session_required", "authorize first")
+		s.writeError(w, r, http.StatusUnauthorized, "session_required", "Сначала авторизуйтесь.")
 		return
 	}
 	var req couponRequest
 	if err := decodeJSON(r, &req); err != nil {
-		s.writeError(w, r, http.StatusBadRequest, "bad_request", "invalid JSON body")
+		s.writeError(w, r, http.StatusBadRequest, "bad_request", "Некорректный запрос.")
 		return
 	}
 	device := s.macHash(req.MAC)
@@ -640,7 +640,7 @@ type couponPhoneRequest struct {
 func (s *Server) apiCouponRedeemPhone(w http.ResponseWriter, r *http.Request) {
 	var req couponPhoneRequest
 	if err := decodeJSON(r, &req); err != nil {
-		s.writeError(w, r, http.StatusBadRequest, "bad_request", "invalid JSON body")
+		s.writeError(w, r, http.StatusBadRequest, "bad_request", "Некорректный запрос.")
 		return
 	}
 	if !s.checkPortalMACOptional(w, r, req.MAC) {
@@ -654,12 +654,12 @@ func (s *Server) apiCouponRedeemPhone(w http.ResponseWriter, r *http.Request) {
 	phoneHMAC := security.HMAC(s.cfg.MasterKey, e164)
 	phoneEnc, err := security.Encrypt(s.cfg.MasterKey, e164)
 	if err != nil {
-		s.writeError(w, r, http.StatusInternalServerError, "internal_error", "cannot process phone")
+		s.writeError(w, r, http.StatusInternalServerError, "internal_error", "Не удалось обработать номер телефона.")
 		return
 	}
 	user, err := s.store.UpsertPhoneUser(phoneHMAC, phoneEnc)
 	if err != nil {
-		s.writeError(w, r, http.StatusInternalServerError, "internal_error", "cannot create user")
+		s.writeError(w, r, http.StatusInternalServerError, "internal_error", "Не удалось создать пользователя.")
 		return
 	}
 	result, err := s.auth.RedeemCoupon(user.ID, req.Code, s.macHash(req.MAC))
@@ -712,7 +712,7 @@ func (s *Server) apiSessionStatus(w http.ResponseWriter, r *http.Request) {
 		}
 		s.clearGrantCookie(w)
 		s.clearPortalIdentity(w)
-		s.writeError(w, r, http.StatusUnauthorized, "session_required", "authorization required")
+		s.writeError(w, r, http.StatusUnauthorized, "session_required", "Требуется авторизация.")
 		return
 	}
 	if err := s.auth.ApplyCurrentPlan(grant.UserID); err != nil && !errors.Is(err, auth.ErrNoActivePlan) {
@@ -783,7 +783,7 @@ func (s *Server) apiSessionContinue(w http.ResponseWriter, r *http.Request) {
 		}
 		s.clearGrantCookie(w)
 		s.clearPortalIdentity(w)
-		s.writeError(w, r, http.StatusUnauthorized, "session_required", "authorization required")
+		s.writeError(w, r, http.StatusUnauthorized, "session_required", "Требуется авторизация.")
 		return
 	}
 	if err := s.auth.ApplyCurrentPlan(grant.UserID); err != nil && !errors.Is(err, auth.ErrNoActivePlan) {
@@ -810,7 +810,7 @@ func (s *Server) apiSessionContinue(w http.ResponseWriter, r *http.Request) {
 	}
 	cred, err := s.auth.CredentialsForGrant(grant)
 	if err != nil {
-		s.writeError(w, r, http.StatusInternalServerError, "internal_error", "cannot issue credentials")
+		s.writeError(w, r, http.StatusInternalServerError, "internal_error", "Не удалось выдать доступ. Попробуйте позже.")
 		return
 	}
 	s.writeJSON(w, http.StatusOK, map[string]any{
@@ -865,7 +865,7 @@ type deviceConfirmRequest struct {
 func (s *Server) apiSessionDeviceConfirm(w http.ResponseWriter, r *http.Request) {
 	var req deviceConfirmRequest
 	if err := decodeJSON(r, &req); err != nil {
-		s.writeError(w, r, http.StatusBadRequest, "bad_request", "invalid JSON body")
+		s.writeError(w, r, http.StatusBadRequest, "bad_request", "Некорректный запрос.")
 		return
 	}
 	if !s.checkPortalMACOptional(w, r, req.MAC) {
@@ -914,7 +914,7 @@ func (s *Server) apiSessionDeviceConfirm(w http.ResponseWriter, r *http.Request)
 func (s *Server) apiSessionRestart(w http.ResponseWriter, r *http.Request) {
 	uid, _, ok := s.portalIdentity(r)
 	if !ok {
-		s.writeError(w, r, http.StatusUnauthorized, "session_required", "authorization required")
+		s.writeError(w, r, http.StatusUnauthorized, "session_required", "Требуется авторизация.")
 		return
 	}
 	info, ierr := s.auth.SessionInfoForUser(uid)
@@ -983,13 +983,13 @@ func (s *Server) apiSessionLogout(w http.ResponseWriter, r *http.Request) {
 func (s *Server) apiAdsConfirm(w http.ResponseWriter, r *http.Request) {
 	grant, ok := s.grantFromRequest(r)
 	if !ok {
-		s.writeError(w, r, http.StatusUnauthorized, "session_required", "authorize first")
+		s.writeError(w, r, http.StatusUnauthorized, "session_required", "Сначала авторизуйтесь.")
 		return
 	}
 	grant, ok = s.ensureGrant(w, grant)
 	if !ok {
 		s.clearGrantCookie(w)
-		s.writeError(w, r, http.StatusUnauthorized, "session_required", "authorization required")
+		s.writeError(w, r, http.StatusUnauthorized, "session_required", "Требуется авторизация.")
 		return
 	}
 	s.rememberGrantUA(r, grant)
@@ -999,7 +999,7 @@ func (s *Server) apiAdsConfirm(w http.ResponseWriter, r *http.Request) {
 	}
 	cred, err := s.auth.CredentialsForGrant(grant)
 	if err != nil {
-		s.writeError(w, r, http.StatusInternalServerError, "internal_error", "cannot issue credentials")
+		s.writeError(w, r, http.StatusInternalServerError, "internal_error", "Не удалось выдать доступ. Попробуйте позже.")
 		return
 	}
 	s.writeJSON(w, http.StatusOK, map[string]any{
@@ -1013,7 +1013,7 @@ func (s *Server) apiAdsConfirm(w http.ResponseWriter, r *http.Request) {
 func (s *Server) apiPlans(w http.ResponseWriter, r *http.Request) {
 	plans, err := s.store.ListPlans(true)
 	if err != nil {
-		s.writeError(w, r, http.StatusInternalServerError, "internal_error", "cannot load plans")
+		s.writeError(w, r, http.StatusInternalServerError, "internal_error", "Не удалось загрузить тарифы.")
 		return
 	}
 	s.writeJSON(w, http.StatusOK, map[string]any{"plans": plans})
@@ -1041,7 +1041,7 @@ func (s *Server) apiAds(w http.ResponseWriter, r *http.Request) {
 	slot := r.PathValue("code")
 	ads, err := s.store.ListAds(slot, s.adNow())
 	if err != nil {
-		s.writeError(w, r, http.StatusInternalServerError, "internal_error", "cannot load ads")
+		s.writeError(w, r, http.StatusInternalServerError, "internal_error", "Не удалось загрузить рекламу.")
 		return
 	}
 	for i := range ads {

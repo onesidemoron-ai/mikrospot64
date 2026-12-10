@@ -20,6 +20,22 @@
 <script>
 (function () {
   function $(id) { return document.getElementById(id); }
+  function initCouponInput(id) {
+    var el = $(id);
+    if (!el) return;
+    el.setAttribute('autocapitalize', 'characters');
+    el.setAttribute('spellcheck', 'false');
+    el.setAttribute('maxlength', '11');
+    function apply() {
+      var map = {'А':'A','В':'B','Е':'E','К':'K','М':'M','Н':'H','О':'O','Р':'P','С':'C','Т':'T','У':'Y','Х':'X','З':'3','Ч':'4'};
+      var raw = el.value.toUpperCase().replace(/[АВЕКМНОРСТУХЗЧ]/g, function (c) { return map[c] || c; }).replace(/[^A-Z0-9]/g, '').slice(0, 9);
+      var parts = [];
+      for (var i = 0; i < raw.length; i += 3) parts.push(raw.slice(i, i + 3));
+      el.value = parts.join('-');
+    }
+    el.addEventListener('input', apply);
+    apply();
+  }
   function bytes(v) {
     if (!v) return '0 Б';
     var u = ['Б', 'Кб', 'Мб', 'Гб', 'Тб'], i = 0;
@@ -111,6 +127,7 @@
   $('logout-btn').addEventListener('click', function () {
     api('/api/v1/session/logout', {}).then(function () { location.reload(); });
   });
+  initCouponInput('coupon-code');
   load();
   loadAds();
 })();

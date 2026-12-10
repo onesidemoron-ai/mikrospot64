@@ -12,7 +12,7 @@ import (
 func (s *Server) apiAdminSessions(w http.ResponseWriter, r *http.Request) {
 	sessions, err := s.store.ListActiveSessions(500)
 	if err != nil {
-		s.writeError(w, r, http.StatusInternalServerError, "internal_error", "cannot list sessions")
+		s.writeError(w, r, http.StatusInternalServerError, "internal_error", "Не удалось загрузить сессии.")
 		return
 	}
 	s.writeJSON(w, http.StatusOK, map[string]any{"sessions": sessions})
@@ -22,11 +22,11 @@ func (s *Server) apiAdminSessionDisconnect(w http.ResponseWriter, r *http.Reques
 	acctID := r.PathValue("id")
 	sess, err := s.store.GetSessionByAcctID(acctID)
 	if err != nil {
-		s.writeError(w, r, http.StatusNotFound, "not_found", "session not found")
+		s.writeError(w, r, http.StatusNotFound, "not_found", "Сессия не найдена.")
 		return
 	}
 	if s.radius == nil {
-		s.writeError(w, r, http.StatusServiceUnavailable, "radius_unavailable", "RADIUS is not running")
+		s.writeError(w, r, http.StatusServiceUnavailable, "radius_unavailable", "RADIUS не запущен.")
 		return
 	}
 	if err := s.radius.DisconnectSession(sess); err != nil {
@@ -58,7 +58,7 @@ func (s *Server) apiAdminReport(w http.ResponseWriter, r *http.Request) {
 		funnel := s.store.AuthCounters(startOfToday(loc))
 		s.writeJSON(w, http.StatusOK, funnel)
 	default:
-		s.writeError(w, r, http.StatusNotFound, "not_found", "unknown report")
+		s.writeError(w, r, http.StatusNotFound, "not_found", "Неизвестный отчёт.")
 	}
 }
 
@@ -147,7 +147,7 @@ func (s *Server) apiAdminHelp(w http.ResponseWriter, r *http.Request) {
 			},
 		})
 	default:
-		s.writeError(w, r, http.StatusNotFound, "not_found", "unknown help topic")
+		s.writeError(w, r, http.StatusNotFound, "not_found", "Неизвестный раздел справки.")
 	}
 }
 
@@ -168,7 +168,7 @@ func (s *Server) apiAdminSMSTest(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) apiAdminSIPTest(w http.ResponseWriter, r *http.Request) {
 	if s.sip == nil {
-		s.writeError(w, r, http.StatusServiceUnavailable, "sip_unavailable", "SIP server is not running")
+		s.writeError(w, r, http.StatusServiceUnavailable, "sip_unavailable", "SIP-сервер не запущен.")
 		return
 	}
 	status, err := s.sip.TestRegistration(context.Background(), r.PathValue("id"))
@@ -182,7 +182,7 @@ func (s *Server) apiAdminSIPTest(w http.ResponseWriter, r *http.Request) {
 func (s *Server) apiAdminPlans(w http.ResponseWriter, r *http.Request) {
 	plans, err := s.store.ListPlans(false)
 	if err != nil {
-		s.writeError(w, r, http.StatusInternalServerError, "internal_error", "cannot list plans")
+		s.writeError(w, r, http.StatusInternalServerError, "internal_error", "Не удалось загрузить тарифы.")
 		return
 	}
 	s.writeJSON(w, http.StatusOK, map[string]any{"plans": plans})
