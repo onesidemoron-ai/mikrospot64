@@ -8,7 +8,7 @@
   <section class="card">
     {{if .Sessions}}
     <table class="table">
-      <thead><tr><th>Пользователь</th><th>Тариф</th><th>Ручные параметры</th><th>Осталось</th><th>Простой</th><th>IP</th><th>NAS</th><th>Начало</th><th>Время</th><th>Вход</th><th>Выход</th><th></th></tr></thead>
+      <thead><tr><th>Пользователь</th><th>Тариф</th><th>Изменения</th><th>Осталось</th><th>Простой</th><th>IP</th><th>NAS</th><th>Начало</th><th>Время</th><th>Вход</th><th>Выход</th><th></th></tr></thead>
       <tbody>
       {{range .Sessions}}
         <tr>
@@ -25,7 +25,7 @@
             {{if .HasQuota}}
               {{if .TimeUnlimited}}время: ∞{{else}}время: {{.RemainingSec | duration}}{{end}}<br>
               трафик: {{if .TrafficUnlimited}}∞{{else if .Throttled}}0 Б из {{traffic .PlanTraffic}} · {{ratePretty .PlanSpeedDown}}<br><span class="muted small-text">{{if .PlanThrottleSize}}после лимита: {{.TrafficLeft | bytes}} из {{traffic .PlanThrottleSize}} · {{ratePretty .PlanThrottleDown}}{{else}}включён безлимит {{ratePretty .PlanThrottleDown}}{{end}}</span>{{else if .TrafficExhausted}}исчерпан из {{traffic .PlanTraffic}} · {{ratePretty .PlanSpeedDown}}{{else}}{{.TrafficLeft | bytes}} из {{traffic .PlanTraffic}} · {{ratePretty .PlanSpeedDown}}{{end}}
-              {{if .SpeedLimited}}<br><span class="muted small-text">скорость: {{rate .ThrottleDown}}/{{rate .ThrottleUp}}{{if .ThrottleUntil}} до {{ts .ThrottleUntil}}{{end}}</span>{{end}}
+              {{if .SpeedDown}}<br><span class="muted small-text">скорость: {{if eq .SpeedDown .SpeedUp}}{{ratePretty .SpeedDown}}{{else}}{{ratePretty .SpeedDown}}/{{ratePretty .SpeedUp}}{{end}}{{if .SpeedSource}} ({{.SpeedSource}}){{end}}</span>{{end}}
               {{if .EndsAt}}<br><span class="muted small-text">доступ до {{ts .EndsAt}}</span>{{end}}
             {{else}}—{{end}}
           </td>

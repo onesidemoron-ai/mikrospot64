@@ -81,6 +81,22 @@ func TestAdminSectionForPath(t *testing.T) {
 	}
 }
 
+func TestEntitlementSpeedSource(t *testing.T) {
+	plan := model.Plan{SpeedDownKbps: 10000, SpeedUpKbps: 10000}
+	if got := entitlementSpeedSource(model.Entitlement{SpeedDownKbps: 40000, SpeedUpKbps: 40000}, plan); got != "купон" {
+		t.Fatalf("coupon speed source = %q", got)
+	}
+	if got := entitlementSpeedSource(model.Entitlement{ManualSpeedDn: 20000, ManualSpeedUp: 20000}, plan); got != "вручную" {
+		t.Fatalf("manual speed source = %q", got)
+	}
+	if got := entitlementSpeedSource(model.Entitlement{Throttled: true}, plan); got != "после лимита" {
+		t.Fatalf("throttle speed source = %q", got)
+	}
+	if got := entitlementSpeedSource(model.Entitlement{SpeedDownKbps: 10000, SpeedUpKbps: 10000}, plan); got != "" {
+		t.Fatalf("plan speed source = %q", got)
+	}
+}
+
 func TestManualOverrides(t *testing.T) {
 	plan := model.Plan{TrafficBytes: 5 << 30, SpeedDownKbps: 30_000, SpeedUpKbps: 30_000, DurationSec: 3600}
 	ent := model.Entitlement{

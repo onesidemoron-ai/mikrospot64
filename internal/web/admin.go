@@ -1684,6 +1684,9 @@ type sessionRow struct {
 	ThrottleUntil    int64
 	EndsAt           int64
 	Manual           []string
+	SpeedDown        int
+	SpeedUp          int
+	SpeedSource      string
 }
 
 func (r *sessionRow) applyPlan(plan model.Plan) {
@@ -1741,6 +1744,8 @@ func (s *Server) adminSessions(w http.ResponseWriter, r *http.Request) {
 				row.TrafficUnlimited = !ent.TrafficExhausted(plan) && plan.TrafficBytes == 0 && ent.TrafficQuota == 0
 				row.TrafficExhausted = ent.TrafficExhausted(plan)
 				row.SpeedLimited, row.ThrottleDown, row.ThrottleUp, row.ThrottleUntil = s.throttleInfo(ent, plan)
+				row.SpeedDown, row.SpeedUp = ent.EffectiveSpeeds(plan)
+				row.SpeedSource = entitlementSpeedSource(ent, plan)
 				row.Manual = manualOverrides(ent, plan)
 			}
 		} else if g, gerr := s.store.GetGrant(sess.GrantID); gerr == nil {
@@ -2255,6 +2260,20 @@ type userRow struct {
 	AdExempt         bool
 }
 
+func entitlementSpeedSource(ent model.Entitlement, plan model.Plan) string {
+	if ent.ManualSpeedDn > 0 || ent.ManualSpeedUp > 0 {
+		return "вручную"
+	}
+	if ent.Throttled {
+		return "после лимита"
+	}
+	if (ent.SpeedDownKbps > 0 || ent.SpeedUpKbps > 0) &&
+		(ent.SpeedDownKbps != plan.SpeedDownKbps || ent.SpeedUpKbps != plan.SpeedUpKbps) {
+		return "купон"
+	}
+	return ""
+}
+
 // manualOverrides lists manual changes made to an entitlement compared to its
 // plan: extra traffic, a custom speed or an extended validity period.
 func manualOverrides(ent model.Entitlement, plan model.Plan) []string {
@@ -2270,7 +2289,7 @@ func manualOverrides(ent model.Entitlement, plan model.Plan) []string {
 	}
 
 	if ent.ManualSpeedDn > 0 || ent.ManualSpeedUp > 0 {
-		out = append(out, "скорость: "+formatRateKbps(ent.ManualSpeedDn)+"/"+formatRateKbps(ent.ManualSpeedUp))
+		out = append(out, "скорость вручную: "+formatRateKbps(ent.ManualSpeedDn)+"/"+formatRateKbps(ent.ManualSpeedUp))
 	} else if ent.Throttled {
 		wantDown, wantUp := plan.ThrottleDownKbps, plan.ThrottleUpKbps
 		if wantDown <= 0 {
@@ -2283,7 +2302,7 @@ func manualOverrides(ent model.Entitlement, plan model.Plan) []string {
 			out = append(out, "скорость после лимита: "+formatRateKbps(ent.SpeedDownKbps)+"/"+formatRateKbps(ent.SpeedUpKbps))
 		}
 	} else if ent.SpeedDownKbps > 0 && (ent.SpeedDownKbps != plan.SpeedDownKbps || ent.SpeedUpKbps != plan.SpeedUpKbps) {
-		out = append(out, "скорость: "+formatRateKbps(ent.SpeedDownKbps)+"/"+formatRateKbps(ent.SpeedUpKbps))
+		out = append(out, "скорость купона: "+formatRateKbps(ent.SpeedDownKbps)+"/"+formatRateKbps(ent.SpeedUpKbps))
 	}
 
 	if plan.DurationSec > 0 && ent.EndsAt > 0 && ent.StartsAt > 0 {

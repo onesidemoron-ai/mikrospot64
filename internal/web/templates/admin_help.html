@@ -137,6 +137,7 @@
     <p>Обезличенный пример с боевого hAP ax2: контейнер, veth, VLAN HotSpot, RADIUS, walled garden и профиль HotSpot. Скачивать файл не нужно — команды можно скопировать ниже.</p>
     <details>
       <summary><b>Показать полный конфиг</b></summary>
+            <h4 style="margin:14px 0 6px">1. Контейнер: каталоги, окружение и mounts</h4>
       <pre><code>/container config
 set layer-dir=/usb1/ld registry-url=https://registry-1.docker.io tmpdir=/usb1/td
 /container envs
@@ -161,20 +162,23 @@ add key=SMS_ALLOWED_COUNTRIES list=ENV_HS value=RU,KZ,BY
 add key=SMS_DEFAULT_COUNTRY list=ENV_HS value=RU
 add key=TZ list=ENV_HS value=Europe/Moscow
 /container mounts
-add dst=/data list=MOUNT_HS src=/usb1/hotspot-data
-/ip dhcp-server network
+add dst=/data list=MOUNT_HS src=/usb1/hotspot-data</code></pre>
+      <h4 style="margin:14px 0 6px">2. Сеть HotSpot: DHCP, DNS, pool и NetFlow</h4>
+      <pre><code>/ip dhcp-server network
 add address=172.16.41.0/24 comment=DHCP-HotSpot dns-server=172.16.41.1 gateway=172.16.41.1
 /ip dns forwarders
 add dns-servers=77.88.8.7,77.88.8.3
 /ip pool
 add name=DHCP-HotSpot ranges=172.16.41.2-172.16.41.254
 /ip traffic-flow target
-add dst-address=172.16.40.3 src-address=172.16.40.1
-/radius
+add dst-address=172.16.40.3 src-address=172.16.40.1</code></pre>
+      <h4 style="margin:14px 0 6px">3. RADIUS</h4>
+      <pre><code>/radius
 add address=172.16.40.3 require-message-auth=no service=hotspot src-address=172.16.40.1
 /radius incoming
-set accept=yes
-/interface veth
+set accept=yes</code></pre>
+      <h4 style="margin:14px 0 6px">4. veth, VLAN, адреса и DHCP</h4>
+      <pre><code>/interface veth
 add address=172.16.40.3/24 container-mac-address=68:89:3D:33:E6:C1 dhcp=no gateway=172.16.40.1 gateway6="" mac-address=68:89:3D:33:E6:C0 name=veth-hs
 /interface vlan
 add comment=HotSpot interface=bridgeLAN name=vlan41 vlan-id=41
@@ -183,10 +187,12 @@ add address=172.16.41.1/24 comment=HotSpot interface=vlan41
 /ip dhcp-server
 add address-pool=DHCP-HotSpot interface=vlan41 lease-time=8h name=DHCP-HotSpot
 /ip dns
-set allow-remote-requests=yes
-/container
-add dns=172.16.41.1 envlists=ENV_HS file=usb1/hotspot-auth-standalone-arm64.tar interface=veth-hs layer-dir="" logging=yes mountlists=MOUNT_HS,MOUNT_HOTSPOT name=hotspot-auth root-dir=/usb1/hotspot start-on-boot=yes user=0:0
-/ip hotspot user profile
+set allow-remote-requests=yes</code></pre>
+      <h4 style="margin:14px 0 6px">5. Запуск контейнера</h4>
+      <pre><code>/container
+add dns=172.16.41.1 envlists=ENV_HS file=usb1/hotspot-auth-standalone-arm64.tar interface=veth-hs layer-dir="" logging=yes mountlists=MOUNT_HS,MOUNT_HOTSPOT name=hotspot-auth root-dir=/usb1/hotspot start-on-boot=yes user=0:0</code></pre>
+      <h4 style="margin:14px 0 6px">6. HotSpot и walled garden</h4>
+      <pre><code>/ip hotspot user profile
 set [ find default=yes ] add-mac-cookie=no keepalive-timeout=10s parent-queue=WAN queue-type=default-small status-autorefresh=30s
 /ip hotspot profile
 set [ find default=yes ] login-by=http-chap,http-pap
