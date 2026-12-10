@@ -2,7 +2,7 @@
 # Usage: .\deploy\standalone\build.ps1 [-Tag hotspot-auth:standalone-amd64] [-Platform linux/amd64]
 param(
     [string]$Tag = "hotspot-auth:standalone-amd64",
-    [ValidateSet("linux/amd64", "linux/arm64")]
+    [ValidateSet("linux/amd64", "linux/arm64", "linux/arm/v7")]
     [string]$Platform = "linux/amd64",
     [string]$Version = "standalone-1.0.0"
 )

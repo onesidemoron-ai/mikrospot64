@@ -26,12 +26,17 @@
     el.setAttribute('autocapitalize', 'characters');
     el.setAttribute('spellcheck', 'false');
     el.setAttribute('maxlength', '11');
+    var backspacing = false;
+    el.addEventListener('keydown', function (e) { backspacing = e.key === 'Backspace' || e.key === 'Delete'; });
+    el.addEventListener('keyup', function () { backspacing = false; });
     function apply() {
       var map = {'А':'A','В':'B','Е':'E','К':'K','М':'M','Н':'H','О':'O','Р':'P','С':'C','Т':'T','У':'Y','Х':'X','З':'3','Ч':'4'};
       var raw = el.value.toUpperCase().replace(/[АВЕКМНОРСТУХЗЧ]/g, function (c) { return map[c] || c; }).replace(/[^A-Z0-9]/g, '').slice(0, 9);
       var parts = [];
       for (var i = 0; i < raw.length; i += 3) parts.push(raw.slice(i, i + 3));
-      el.value = parts.join('-');
+      var out = parts.join('-');
+      if (!backspacing && (raw.length === 3 || raw.length === 6)) out += '-';
+      el.value = out;
     }
     el.addEventListener('input', apply);
     apply();

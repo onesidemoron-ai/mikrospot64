@@ -1,19 +1,22 @@
 # syntax=docker/dockerfile:1
 # Standalone MikroTik HotSpot authorization service.
-# Supports linux/amd64 (CHR / x86 Docker) and linux/arm64 (ARM64 RouterOS).
+# Supports linux/amd64 (CHR / x86 Docker), linux/arm64 (ARM64 RouterOS)
+# and linux/arm/v7 (ARM32 RouterOS).
 # Build one architecture at a time with --platform; no multi-arch manifest is published.
 
 ARG TARGETARCH=amd64
 FROM --platform=$BUILDPLATFORM golang:1.27.4-alpine AS build
 ARG TARGETOS=linux
 ARG TARGETARCH
+ARG TARGETVARIANT
 ARG VERSION=dev
 WORKDIR /src
 RUN apk add --no-cache ca-certificates
 COPY go.mod go.sum ./
 RUN go mod download
 COPY . .
-RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} \
+RUN GOARM=""; if [ "$TARGETARCH" = "arm" ]; then GOARM="${TARGETVARIANT#v}"; [ -n "$GOARM" ] || GOARM=7; fi; \
+    CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} GOARM=${GOARM} \
     go build -trimpath -buildvcs=false \
     -ldflags="-s -w -X main.Version=${VERSION}" \
     -o /out/hotspotd ./cmd/hotspotd

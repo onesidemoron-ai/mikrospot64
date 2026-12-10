@@ -1,4 +1,4 @@
-# RouterOS container deployment (ARM64 and CHR amd64)
+# RouterOS container deployment (ARM32, ARM64 and CHR amd64)
 
 `hotspot-auth` runs inside RouterOS as one container. RouterOS stays the
 HotSpot/NAS and sends RADIUS to the container over an internal veth network
@@ -8,12 +8,12 @@ HotSpot/NAS and sends RADIUS to the container over an internal veth network
 
 | RouterOS host | Image archive | Tag |
 |---|---|---|
+| ARM32 ARMv7 RouterBOARD | `dist/hotspot-auth-standalone-arm32.tar` | `hotspot-auth:standalone-arm32` |
 | ARM64 RouterBOARD (RB5009, CCR2004, hAP ax³, …) | `dist/hotspot-auth-standalone-arm64.tar` | `hotspot-auth:standalone-arm64` |
 | CHR / x86_64 | `dist/hotspot-auth-standalone-amd64.tar` | `hotspot-auth:standalone-amd64` |
 
-The container package supports `arm`, `arm64` and `x86`. This project provides
-`arm64` and `amd64` only. A few ARM32-only devices (for example hEX Refresh with
-EN7562CT) need an `arm` build and are outside this image's scope.
+The container package supports `arm`, `arm64` and `x86`. The ARM32 archive is
+built for ARMv7; ARMv5/ARMv6-only boards are not supported by this binary.
 
 ## Prerequisites
 

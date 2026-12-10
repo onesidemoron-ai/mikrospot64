@@ -1,10 +1,11 @@
 # Standalone HotSpot authorization service (`hotspotd`)
 
-Single Go process, SQLite only. Two architectures are provided:
-**linux/amd64** for CHR/x86 Docker and **linux/arm64** for ARM64 RouterOS
-devices. Multi-architecture manifests are not published; build or load one
-archive per host. RADIUS remains the source of truth for access, quotas and
-CoA/Disconnect. NetFlow is optional analytics and is never used for billing.
+Single Go process, SQLite only. Three architectures are provided:
+**linux/amd64** for CHR/x86 Docker, **linux/arm64** for ARM64 RouterOS and
+**linux/arm/v7** for ARM32 RouterOS. Multi-architecture manifests are not
+published; build or load one archive per host. RADIUS remains the source of
+truth for access, quotas and CoA/Disconnect. NetFlow is optional analytics and
+is never used for billing.
 
 ## What runs inside
 
@@ -56,6 +57,11 @@ docker build --platform linux/amd64 \
 docker build --platform linux/arm64 \
   -f deploy/standalone/Dockerfile \
   -t hotspot-auth:standalone-arm64 .
+
+# ARM32 RouterOS (ARMv7)
+docker build --platform linux/arm/v7 \
+  -f deploy/standalone/Dockerfile \
+  -t hotspot-auth:standalone-arm32 .
 ```
 
 One architecture is built at a time; no multi-arch manifest is published.
@@ -64,6 +70,7 @@ Prebuilt Docker-loadable archives are provided:
 ```bash
 docker load -i dist/hotspot-auth-standalone-amd64.tar  # CHR
 docker load -i dist/hotspot-auth-standalone-arm64.tar  # ARM64 RouterOS
+docker load -i dist/hotspot-auth-standalone-arm32.tar  # ARM32 RouterOS
 ```
 
 RouterOS container examples are in `deploy/routeros/`.
@@ -139,6 +146,7 @@ docker run -d --name hotspot-auth \
 
 ### Container directly on RouterOS
 
+- ARM32 ARMv7 RouterBOARD: use `dist/hotspot-auth-standalone-arm32.tar`.
 - ARM64 RouterBOARD: use `dist/hotspot-auth-standalone-arm64.tar`.
 - CHR/x86_64: use `dist/hotspot-auth-standalone-amd64.tar`.
 - Copy the image to the router disk, edit `deploy/routeros/container.rsc`,

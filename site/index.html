@@ -334,7 +334,7 @@
         <div class="stat"><b>0 ₽</b><span>стоимость программы</span></div>
         <div class="stat"><b>1</b><span>процесс и SQLite</span></div>
         <div class="stat"><b>4</b><span>способа входа</span></div>
-        <div class="stat"><b>ARM64 / amd64</b><span>RouterOS 7 и CHR</span></div>
+        <div class="stat"><b>ARM32 · ARM64 · amd64</b><span>RouterOS 7 и CHR</span></div>
       </div>
     </section>
 
@@ -608,8 +608,8 @@
           <p>MikroSpot64 создан для MikroTik HotSpot и RADIUS. Точки доступа могут быть MikroTik, UniFi, Omada или другие — если поддерживают VLAN. Это не универсальный captive portal для чужих шлюзов.</p>
         </div>
         <div class="grid grid-3">
-          <div class="card"><h3>RouterOS 7</h3><p>Контейнер ARM64 или amd64 прямо на роутере. Нужен USB-порт для Flash-карты или PCIe/M.2 для NVMe и достаточный диск.</p></div>
-          <div class="card"><h3>CHR и x86</h3><p>Виртуальный или физический сервер рядом с MikroTik. Подходит для старых ARM32/MIPS роутеров и случаев без USB/PCIe.</p></div>
+          <div class="card"><h3>RouterOS 7</h3><p>Контейнер ARM32, ARM64 или amd64 прямо на роутере. Нужен USB-порт для Flash-карты или PCIe/M.2 для NVMe и достаточный диск.</p></div>
+          <div class="card"><h3>CHR и x86</h3><p>Виртуальный или физический сервер рядом с MikroTik. Подходит для MIPS-роутеров и случаев без USB/PCIe.</p></div>
           <div class="card"><h3>RADIUS</h3><p>MikroTik остаётся NAS: авторизация, accounting, CoA и Disconnect. Сервис управляет доступом и лимитами.</p></div>
         </div>
         <div class="card" style="margin-top:16px">
@@ -731,10 +731,10 @@
         <div class="grid grid-2" style="margin-bottom:16px">
           <div class="card">
             <h3>Вариант 1. Контейнер на RouterOS 7</h3>
-            <p>Для ARM64 и amd64 роутеров. Самый компактный вариант: всё работает на MikroTik.</p>
+            <p>Для ARM32, ARM64 и amd64 роутеров. Самый компактный вариант: всё работает на MikroTik.</p>
             <ul>
               <li>нужен USB-порт для Flash-карты или PCIe/M.2 для NVMe;</li>
-              <li>загрузите образ <code>hotspot-auth-standalone-arm64.tar</code> или <code>...-amd64.tar</code> в Files;</li>
+              <li>загрузите образ <code>hotspot-auth-standalone-arm32.tar</code>, <code>...-arm64.tar</code> или <code>...-amd64.tar</code> в Files;</li>
               <li>создайте контейнер, veth-интерфейс и окружение;</li>
               <li>запустите контейнер и откройте <code>http://IP:8081/setup</code>;</li>
               <li>точные команды — в <code>deploy/routeros/container.rsc</code> из комплекта.</li>
@@ -742,7 +742,7 @@
           </div>
           <div class="card">
             <h3>Вариант 2. CHR или отдельный сервер</h3>
-            <p>Для старых ARM32/MIPS роутеров, больших сетей и виртуальных машин. MikroTik направляется на сервис по RADIUS.</p>
+            <p>Для MIPS-роутеров, больших сетей и виртуальных машин. MikroTik направляется на сервис по RADIUS.</p>
             <ul>
               <li>загрузите образ через <code>docker load</code>;</li>
               <li>запустите контейнер с портами 8080, 8081, 1812, 1813, 3799, 5060;</li>
@@ -850,9 +850,9 @@ add action=accept dst-host=&lt;ДОМЕН-ПОРТАЛА&gt;</code></div>
           <div class="card">
             <h3>Обязательно</h3>
             <ul>
-              <li>MikroTik RouterOS 7 ARM64/amd64 — для установки на роутер;</li>
+              <li>MikroTik RouterOS 7 ARM32/ARM64/amd64 — для установки на роутер;</li>
               <li>USB-порт для Flash-карты или PCIe/M.2 для NVMe — если ставите контейнер на роутер;</li>
-              <li>ARM64 или amd64;</li>
+              <li>ARM32 (ARMv7), ARM64 или amd64;</li>
               <li>SIP-транк с корректным Caller ID — для входа по звонку;</li>
               <li>домен и сертификат — для публичного HTTPS-портала.</li>
             </ul>
@@ -885,7 +885,7 @@ add action=accept dst-host=&lt;ДОМЕН-ПОРТАЛА&gt;</code></div>
         </div>
         <div class="grid grid-3">
           <div class="card"><h3>Шлюз — MikroTik</h3><p>Авторизация и RADIUS работают на MikroTik. Точки доступа могут быть UniFi, Omada и другие с VLAN. Другие шлюзы авторизации не поддерживаются.</p></div>
-          <div class="card"><h3>ARM32 и MIPS</h3><p>Контейнер не работает на старых архитектурах. Нужен ARM64/amd64, CHR или внешний сервер.</p></div>
+          <div class="card"><h3>MIPS</h3><p>На MIPS-роутерах контейнер не запустится. Нужен ARM32/ARM64/amd64, CHR или внешний сервер.</p></div>
           <div class="card"><h3>Звонок требует SIP</h3><p>Нужен SIP-транк и корректный Caller ID. SMS — опционально.</p></div>
           <div class="card"><h3>HTTPS</h3><p>Для публичного портала нужен домен и сертификат.</p></div>
           <div class="card"><h3>FTP</h3><p>Передаёт данные без шифрования. Используйте доверенную сеть или VPN.</p></div>
@@ -914,11 +914,11 @@ add action=accept dst-host=&lt;ДОМЕН-ПОРТАЛА&gt;</code></div>
           </details>
           <details>
             <summary>Подойдёт ли старый MikroTik?</summary>
-            <p>Если роутер ARM32 или MIPS, контейнер на нём не запустится. Поставьте систему на CHR, VPS или отдельный сервер, а MikroTik направьте на неё по RADIUS.</p>
+            <p>Если роутер MIPS, контейнер на нём не запустится. Поставьте систему на CHR, VPS или отдельный сервер, а MikroTik направьте на неё по RADIUS. ARM32-роутеры с ARMv7 поддерживаются контейнером.</p>
           </details>
           <details>
             <summary>Где взять образ и инструкции?</summary>
-            <p>Комплект поставки содержит образы ARM64/amd64, скрипты RouterOS и инструкции. Для самостоятельной установки используйте раздел «Установка»; если нужен результат под ключ — закажите настройку.</p>
+            <p>Комплект поставки содержит образы ARM32/ARM64/amd64, скрипты RouterOS и инструкции. Для самостоятельной установки используйте раздел «Установка»; если нужен результат под ключ — закажите настройку.</p>
           </details>
         </div>
       </div>
@@ -940,7 +940,7 @@ add action=accept dst-host=&lt;ДОМЕН-ПОРТАЛА&gt;</code></div>
 
   <footer>
     <div class="container footer-row">
-      <span><b>MikroSpot64</b> · Разработка систем бесшовного WiFi и авторизации · <a href="https://MikroSpot.ru">MikroSpot.ru</a></span>
+      <span><b>MikroSpot64</b> · Разработка систем бесшовного WiFi и авторизации · <a href="https://MikroSpot.ru">MikroSpot.ru</a> · <a href="https://github.com/onesidemoron-ai/mikrospot64" target="_blank" rel="noopener">GitHub</a></span>
       <span><a href="https://xn----7sba7aachdbqfnhtigrl.xn--p1ai/контакты/?utm_source=mikrospot&amp;utm_medium=site&amp;utm_campaign=footer" target="_blank" rel="noopener">настройка-микротик.рф</a></span>
     </div>
   </footer>
