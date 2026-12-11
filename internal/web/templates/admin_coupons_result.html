@@ -37,7 +37,8 @@
         <div class="coupon-code">{{.Code}}</div>
         {{if .QR}}<img src="{{safeURL .QR}}" alt="QR для активации купона" class="coupon-qr">{{end}}
         <p>Отсканируйте QR-код камерой телефона — код подставится на портале автоматически.</p>
-        <p class="muted">Или введите код вручную на странице подключения к Wi-Fi.</p>
+        <p class="muted">Или введите код вручную на странице подключения к Wi-Fi{{if .PortalURL}}: <b>{{.PortalURL}}</b>{{end}}.</p>
+        <p class="muted">Сайт проекта: <b>MikroSpot.ru</b></p>
       </div>
       {{end}}
     </div>

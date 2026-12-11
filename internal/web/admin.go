@@ -1094,6 +1094,7 @@ func (s *Server) adminCouponCreate(w http.ResponseWriter, r *http.Request) {
 		"AddTrafficBytes": addTraffic,
 		"SpeedDownKbps":   speedDown,
 		"SpeedUpKbps":     speedUp,
+		"PortalURL":       portalURL,
 		"Coupons":         plain,
 		"ValidTo":         validTo,
 	})
