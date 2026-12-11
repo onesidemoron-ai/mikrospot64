@@ -166,6 +166,13 @@ func TestPublicPortalAndAPI(t *testing.T) {
 	if ct := rec.Header().Get("Content-Type"); ct == "" {
 		t.Fatal("missing content type")
 	}
+	portal := rec.Body.String()
+	if !strings.Contains(portal, `id="coupon-success"`) || !strings.Contains(portal, `id="coupon-success-go"`) {
+		t.Fatal("coupon success view is missing")
+	}
+	if !strings.Contains(portal, "showCouponSuccess(j)") {
+		t.Fatal("coupon redemption does not switch to the coupon success view")
+	}
 
 	rec = httptest.NewRecorder()
 	h.ServeHTTP(rec, httptest.NewRequest("GET", "/healthz", nil))

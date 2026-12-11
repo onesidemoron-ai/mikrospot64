@@ -201,10 +201,17 @@
     </div>
   </section>
   </div>
+
+  <section class="card coupon-success" id="coupon-success" hidden style="display:none">
+    <h2 class="coupon-ok-title">Купон применён</h2>
+    <p class="coupon-ok-detail" id="coupon-success-detail"></p>
+    <div class="kv" id="coupon-success-plan"></div>
+    <button id="coupon-success-go" class="btn primary btn-lg btn-block coupon-go" type="button">Перейти в интернет</button>
+  </section>
 </main>
 <script>
 (function () {
-  var state = { method: '{{.DefaultMethod}}', id: null, timer: null, deadline: 0, resend: 0, tick: null, ctx: null, pendingGrant: null, adDue: false, ended: false, device: false, reuseTimer: 0, adTimer: 0, sessionTimer: 0, token: '' };
+  var state = { method: '{{.DefaultMethod}}', id: null, timer: null, deadline: 0, resend: 0, tick: null, ctx: null, pendingGrant: null, adDue: false, ended: false, device: false, reuseTimer: 0, adTimer: 0, sessionTimer: 0, token: '', couponView: false, couponResp: null };
   var tokenKey = 'hs_portal_token';
   try { state.token = sessionStorage.getItem(tokenKey) || ''; } catch (e) {}
   function tokenHeaders() { return state.token ? { 'X-Portal-Token': state.token } : {}; }
@@ -282,32 +289,37 @@
   function hide(id) { var e = $(id); if (!e) return; e.hidden = true; e.style.display = 'none'; }
   function err(id, msg) { var e = $(id); if (!msg) { e.hidden = true; return; } e.textContent = msg; e.hidden = false; if (/тариф|трафик|plan/i.test(msg)) { var p = $('plans'); if (p) p.scrollIntoView({ behavior: 'smooth', block: 'center' }); } }
 
-  function showCouponResult(id, result, grant) {
-    var el = $(id);
-    if (!el) return;
-    el.innerHTML = '';
-    el.classList.remove('muted');
-    var title = document.createElement('span');
-    title.className = 'coupon-ok-title';
-    title.textContent = 'Купон применён';
-    var detail = document.createElement('span');
-    detail.className = 'coupon-ok-detail';
-    detail.textContent = result || 'Изменения тарифа применены';
-    el.appendChild(title);
-    el.appendChild(detail);
-    if (grant) {
-      var go = document.createElement('button');
-      go.type = 'button';
-      go.className = 'btn primary btn-lg btn-block coupon-go';
-      go.textContent = 'Перейти в интернет';
-      go.addEventListener('click', function () {
-        if (go.disabled) return;
-        go.disabled = true;
-        handleGrant(grant);
-      });
-      el.appendChild(go);
-    }
-    el.hidden = false;
+  function showCouponSuccess(j) {
+    state.couponView = true;
+    state.couponResp = j || null;
+    document.body.classList.add('coupon-view');
+    if (state.sessionTimer) { clearTimeout(state.sessionTimer); state.sessionTimer = 0; }
+    if (state.reuseTimer) { clearTimeout(state.reuseTimer); state.reuseTimer = 0; }
+    if (state.adTimer) { clearTimeout(state.adTimer); state.adTimer = 0; }
+    $('coupon-success-detail').textContent = (j && j.result) || 'Изменения тарифа применены';
+    hide('hero');
+    hide('portal-main');
+    hide('mac-warning');
+    show('coupon-success');
+    window.scrollTo(0, 0);
+    fetch('/api/v1/session/status', { credentials: 'same-origin', headers: tokenHeaders() })
+      .then(function (r) { if (!r.ok) throw new Error(); return r.json(); })
+      .then(function (st) {
+        rememberToken(st);
+        if (st.redirect_url) {
+          state.redirect = st.redirect_url;
+          if (state.couponResp) { state.couponResp.redirect_url = st.redirect_url; }
+        }
+        var s = st.session || {};
+        var rows = [['Тариф', s.plan_name || '—']];
+        rows.push(['Осталось времени', leftDurationText(s.remaining_sec || 0)]);
+        rows.push(['Осталось трафика', trafficLeftText(s)]);
+        var speed = s.speed_down_kbps || s.plan_speed_down_kbps;
+        if (speed) rows.push(['Скорость', rateText(speed) + (s.throttled ? ' (после лимита)' : '')]);
+        if (s.expires_at) rows.push(['Действует до', dateTime(s.expires_at)]);
+        fillKV('coupon-success-plan', rows);
+      })
+      .catch(function () {});
   }
 
   function initCouponInput(id) {
@@ -421,6 +433,12 @@
   }
 
   function showManualLogin(grant) {
+    if (state.couponView) {
+      state.couponView = false;
+      document.body.classList.remove('coupon-view');
+      hide('coupon-success');
+      show('portal-main');
+    }
     show('auth-view');
     hide('session-card');
     hide('device-card');
@@ -825,6 +843,7 @@
       { credentials: 'same-origin', headers: tokenHeaders() })
       .then(function (r) { return r.json(); })
       .then(function (j) {
+        if (state.couponView) return;
         if (!j || !j.found || !j.session) return;
         hide('auth-view');
         show('device-card');
@@ -866,11 +885,13 @@
       .catch(function () {});
   }
   function loadSession() {
+    if (state.couponView) return;
     if (state.reuseTimer) { clearTimeout(state.reuseTimer); state.reuseTimer = 0; }
     if (state.sessionTimer) { clearTimeout(state.sessionTimer); state.sessionTimer = 0; }
     fetch('/api/v1/session/status', { credentials: 'same-origin', headers: tokenHeaders() })
       .then(function (r) { if (!r.ok) throw new Error(); return r.json(); })
       .then(function (j) {
+        if (state.couponView) return;
         rememberToken(j);
         show('session-card');
         hide('auth-view');
@@ -994,6 +1015,7 @@
         state.sessionTimer = setTimeout(function () { loadSession(); }, 30000);
       })
       .catch(function () {
+        if (state.couponView) return;
         hide('session-card');
         show('auth-view');
         show('hero');
@@ -1013,8 +1035,7 @@
     if (!code) { $('coupon-main-msg').textContent = 'Введите код купона.'; return; }
     api('/api/v1/coupon/redeem-phone', { phone: phone, code: code, mac: macParam })
       .then(function (j) {
-        showCouponResult('coupon-main-msg', j.result, j.grant);
-        if (!j.grant) { loadSession(); }
+        showCouponSuccess(j);
       })
       .catch(function (e) { $('coupon-main-msg').textContent = e.message; });
   });
@@ -1039,7 +1060,7 @@
     if (!code) { $('session-coupon-msg').textContent = 'Введите код купона.'; return; }
     $('session-coupon-msg').textContent = '';
     api('/api/v1/coupon/redeem', { code: code })
-      .then(function (j) { showCouponResult('session-coupon-msg', j.result, j.grant); loadSession(); })
+      .then(function (j) { showCouponSuccess(j); })
       .catch(function (e) { $('session-coupon-msg').textContent = e.message; });
   });
   $('session-voucher-btn').addEventListener('click', function () {
@@ -1057,8 +1078,7 @@
     $('ended-coupon-msg').textContent = '';
     api('/api/v1/coupon/redeem', { code: code })
       .then(function (j) {
-        showCouponResult('ended-coupon-msg', j.result, j.grant);
-        if (!j.grant) { loadSession(); }
+        showCouponSuccess(j);
       })
       .catch(function (e) { $('ended-coupon-msg').textContent = e.message; });
   });
@@ -1142,6 +1162,23 @@
         }
         err('session-error', e.message);
       });
+  });
+
+  $('coupon-success-go').addEventListener('click', function () {
+    var btn = this;
+    if (btn.disabled) return;
+    var j = state.couponResp;
+    if (j && j.grant && !j.ad_due && !j.ended) {
+      btn.disabled = true;
+      handleGrant(j);
+      return;
+    }
+    state.couponView = false;
+    document.body.classList.remove('coupon-view');
+    hide('coupon-success');
+    show('portal-main');
+    btn.disabled = true;
+    if (j) { handleGrant(j); } else { loadSession(); }
   });
 
   // Direct link from a printed voucher QR: prefill and optionally sign in.

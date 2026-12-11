@@ -359,6 +359,22 @@ html[data-theme="light"] { color-scheme: light; }
 .coupon-go {
   margin-top: 12px;
 }
+.coupon-success {
+  max-width: 560px;
+  margin: 16px auto;
+}
+.coupon-success .coupon-ok-title {
+  margin: 0 0 6px;
+}
+.coupon-success .kv {
+  margin: 14px 0;
+}
+body.coupon-view .topbar nav,
+body.coupon-view .topbar .lang-switch,
+body.coupon-view .topbar .theme-toggle,
+body.coupon-view .footer {
+  display: none !important;
+}
 
 @media print {
   .topbar, .adminbar, .footer, .btn, .tabs, form { display: none !important; }
