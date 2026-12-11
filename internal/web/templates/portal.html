@@ -282,6 +282,22 @@
   function hide(id) { var e = $(id); if (!e) return; e.hidden = true; e.style.display = 'none'; }
   function err(id, msg) { var e = $(id); if (!msg) { e.hidden = true; return; } e.textContent = msg; e.hidden = false; if (/тариф|трафик|plan/i.test(msg)) { var p = $('plans'); if (p) p.scrollIntoView({ behavior: 'smooth', block: 'center' }); } }
 
+  function showCouponResult(id, result) {
+    var el = $(id);
+    if (!el) return;
+    el.innerHTML = '';
+    el.classList.remove('muted');
+    var title = document.createElement('span');
+    title.className = 'coupon-ok-title';
+    title.textContent = 'Купон применён';
+    var detail = document.createElement('span');
+    detail.className = 'coupon-ok-detail';
+    detail.textContent = result || 'Изменения тарифа применены';
+    el.appendChild(title);
+    el.appendChild(detail);
+    el.hidden = false;
+  }
+
   function initCouponInput(id) {
     var el = $(id);
     if (!el) return;
@@ -985,7 +1001,7 @@
     if (!code) { $('coupon-main-msg').textContent = 'Введите код купона.'; return; }
     api('/api/v1/coupon/redeem-phone', { phone: phone, code: code, mac: macParam })
       .then(function (j) {
-        $('coupon-main-msg').textContent = 'Купон применён: ' + (j.result || 'ok');
+        showCouponResult('coupon-main-msg', j.result);
         if (j.grant) { handleGrant(j); } else { loadSession(); }
       })
       .catch(function (e) { $('coupon-main-msg').textContent = e.message; });
@@ -1011,7 +1027,7 @@
     if (!code) { $('session-coupon-msg').textContent = 'Введите код купона.'; return; }
     $('session-coupon-msg').textContent = '';
     api('/api/v1/coupon/redeem', { code: code })
-      .then(function (j) { $('session-coupon-msg').textContent = 'Купон применён: ' + (j.result || 'ok'); loadSession(); })
+      .then(function (j) { showCouponResult('session-coupon-msg', j.result); loadSession(); })
       .catch(function (e) { $('session-coupon-msg').textContent = e.message; });
   });
   $('session-voucher-btn').addEventListener('click', function () {
@@ -1029,7 +1045,7 @@
     $('ended-coupon-msg').textContent = '';
     api('/api/v1/coupon/redeem', { code: code })
       .then(function (j) {
-        $('ended-coupon-msg').textContent = 'Купон применён: ' + (j.result || 'ok');
+        showCouponResult('ended-coupon-msg', j.result);
         if (j.grant) { handleGrant(j); } else { loadSession(); }
       })
       .catch(function (e) { $('ended-coupon-msg').textContent = e.message; });

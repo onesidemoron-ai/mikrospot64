@@ -339,6 +339,24 @@ html[data-theme="light"] { color-scheme: light; }
   .table .actions { white-space: normal; }
 }
 
+.coupon-ok-title {
+  display: block;
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 1.2;
+  text-transform: uppercase;
+  letter-spacing: .02em;
+  color: #0f7b5f;
+}
+.coupon-ok-detail {
+  display: block;
+  margin-top: 4px;
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 1.3;
+  color: #101828;
+}
+
 @media print {
   .topbar, .adminbar, .footer, .btn, .tabs, form { display: none !important; }
   body { background: #fff; }

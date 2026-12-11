@@ -20,6 +20,21 @@
 <script>
 (function () {
   function $(id) { return document.getElementById(id); }
+  function showCouponResult(id, result) {
+    var el = $(id);
+    if (!el) return;
+    el.innerHTML = '';
+    el.classList.remove('muted');
+    var title = document.createElement('span');
+    title.className = 'coupon-ok-title';
+    title.textContent = 'Купон применён';
+    var detail = document.createElement('span');
+    detail.className = 'coupon-ok-detail';
+    detail.textContent = result || 'Изменения тарифа применены';
+    el.appendChild(title);
+    el.appendChild(detail);
+    el.hidden = false;
+  }
   function initCouponInput(id) {
     var el = $(id);
     if (!el) return;
@@ -126,7 +141,7 @@
   }
   $('coupon-btn').addEventListener('click', function () {
     api('/api/v1/coupon/redeem', { code: $('coupon-code').value.trim() })
-      .then(function (j) { $('session-msg').textContent = 'Купон применён: ' + (j.result || 'ok'); load(); })
+      .then(function (j) { showCouponResult('session-msg', j.result); load(); })
       .catch(function (e) { $('session-msg').textContent = e.message; });
   });
   $('logout-btn').addEventListener('click', function () {
