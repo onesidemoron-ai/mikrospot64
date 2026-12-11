@@ -356,6 +356,9 @@ html[data-theme="light"] { color-scheme: light; }
   line-height: 1.3;
   color: #101828;
 }
+.coupon-go {
+  margin-top: 12px;
+}
 
 @media print {
   .topbar, .adminbar, .footer, .btn, .tabs, form { display: none !important; }

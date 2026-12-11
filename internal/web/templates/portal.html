@@ -282,7 +282,7 @@
   function hide(id) { var e = $(id); if (!e) return; e.hidden = true; e.style.display = 'none'; }
   function err(id, msg) { var e = $(id); if (!msg) { e.hidden = true; return; } e.textContent = msg; e.hidden = false; if (/тариф|трафик|plan/i.test(msg)) { var p = $('plans'); if (p) p.scrollIntoView({ behavior: 'smooth', block: 'center' }); } }
 
-  function showCouponResult(id, result) {
+  function showCouponResult(id, result, grant) {
     var el = $(id);
     if (!el) return;
     el.innerHTML = '';
@@ -295,6 +295,18 @@
     detail.textContent = result || 'Изменения тарифа применены';
     el.appendChild(title);
     el.appendChild(detail);
+    if (grant) {
+      var go = document.createElement('button');
+      go.type = 'button';
+      go.className = 'btn primary btn-lg btn-block coupon-go';
+      go.textContent = 'Перейти в интернет';
+      go.addEventListener('click', function () {
+        if (go.disabled) return;
+        go.disabled = true;
+        handleGrant(grant);
+      });
+      el.appendChild(go);
+    }
     el.hidden = false;
   }
 
@@ -1001,8 +1013,8 @@
     if (!code) { $('coupon-main-msg').textContent = 'Введите код купона.'; return; }
     api('/api/v1/coupon/redeem-phone', { phone: phone, code: code, mac: macParam })
       .then(function (j) {
-        showCouponResult('coupon-main-msg', j.result);
-        if (j.grant) { handleGrant(j); } else { loadSession(); }
+        showCouponResult('coupon-main-msg', j.result, j.grant);
+        if (!j.grant) { loadSession(); }
       })
       .catch(function (e) { $('coupon-main-msg').textContent = e.message; });
   });
@@ -1027,7 +1039,7 @@
     if (!code) { $('session-coupon-msg').textContent = 'Введите код купона.'; return; }
     $('session-coupon-msg').textContent = '';
     api('/api/v1/coupon/redeem', { code: code })
-      .then(function (j) { showCouponResult('session-coupon-msg', j.result); loadSession(); })
+      .then(function (j) { showCouponResult('session-coupon-msg', j.result, j.grant); loadSession(); })
       .catch(function (e) { $('session-coupon-msg').textContent = e.message; });
   });
   $('session-voucher-btn').addEventListener('click', function () {
@@ -1045,8 +1057,8 @@
     $('ended-coupon-msg').textContent = '';
     api('/api/v1/coupon/redeem', { code: code })
       .then(function (j) {
-        showCouponResult('ended-coupon-msg', j.result);
-        if (j.grant) { handleGrant(j); } else { loadSession(); }
+        showCouponResult('ended-coupon-msg', j.result, j.grant);
+        if (!j.grant) { loadSession(); }
       })
       .catch(function (e) { $('ended-coupon-msg').textContent = e.message; });
   });
