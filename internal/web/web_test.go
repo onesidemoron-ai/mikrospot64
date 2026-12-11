@@ -556,6 +556,12 @@ func TestSetupLoginAndPlanCreation(t *testing.T) {
 		t.Fatalf("plans after create: %d, %v", len(plans), err)
 	}
 
+	if err := st.SetSetting(model.SettingWiFiSSID, "HotelWiFi"); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.SetSetting(model.SettingWiFiPassword, "wifi-pass"); err != nil {
+		t.Fatal(err)
+	}
 	resp, err = client.Get(ts.URL + "/coupons")
 	if err != nil {
 		t.Fatal(err)
@@ -591,6 +597,9 @@ func TestSetupLoginAndPlanCreation(t *testing.T) {
 	if !strings.Contains(body, "http://portal.test") {
 		t.Fatal("coupon print must show the public portal URL")
 	}
+	if !strings.Contains(body, "HotelWiFi") {
+		t.Fatal("coupon print must show the Wi-Fi network name")
+	}
 
 	resp, err = client.Get(ts.URL + "/vouchers")
 	if err != nil {
@@ -623,12 +632,6 @@ func TestSetupLoginAndPlanCreation(t *testing.T) {
 	}
 	if created.ID == "" || created.PasswordEnc == "" {
 		t.Fatalf("voucher guest/password not stored: %+v", created)
-	}
-	if err := st.SetSetting(model.SettingWiFiSSID, "HotelWiFi"); err != nil {
-		t.Fatal(err)
-	}
-	if err := st.SetSetting(model.SettingWiFiPassword, "wifi-pass"); err != nil {
-		t.Fatal(err)
 	}
 	resp, err = client.Get(ts.URL + "/vouchers/print?id=" + created.ID)
 	if err != nil {
