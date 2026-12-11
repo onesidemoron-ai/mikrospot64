@@ -8,7 +8,7 @@
     <h2>Портал и авторизация</h2>
     <form method="post" action="/settings" class="form grid-form">
       <input type="hidden" name="csrf" value="{{.CSRF}}">
-      <label>Название сети <input name="site_name" value="{{index .Settings "site_name"}}"></label>
+      <label>Название заведения <input name="site_name" value="{{index .Settings "site_name"}}"></label>
       <label>Название в шапке <input name="brand_name" value="{{index .Settings "brand_name"}}" placeholder="MikroSpot64"></label>
       <label>Значок в шапке <input name="brand_icon" value="{{index .Settings "brand_icon"}}" placeholder="M" maxlength="4"></label>
       <label>Часовой пояс

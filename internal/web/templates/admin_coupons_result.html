@@ -31,10 +31,10 @@
 
     <div class="coupon-print">
       {{$portalBase := .PortalBase}}
-      {{$networkName := .NetworkName}}
+      {{$venueName := .VenueName}}
       {{range .Coupons}}
       <div class="coupon-card">
-        <div class="coupon-brand">{{if $networkName}}{{$networkName}}{{else}}MikroSpot64{{end}}</div>
+        <div class="coupon-brand">{{if $venueName}}{{$venueName}}{{else}}MikroSpot64{{end}}</div>
         <h2>Купон</h2>
         <div class="coupon-code">{{.Code}}</div>
         {{if .QR}}<img src="{{safeURL .QR}}" alt="QR для активации купона" class="coupon-qr">{{end}}

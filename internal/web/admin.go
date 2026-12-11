@@ -1050,15 +1050,12 @@ func (s *Server) adminCouponCreate(w http.ResponseWriter, r *http.Request) {
 	if portalBase == "" {
 		portalBase = strings.TrimRight(strings.TrimSpace(s.cfg.PortalBaseURL), "/")
 	}
-	networkName := strings.TrimSpace(s.store.GetSetting(model.SettingWiFiSSID))
-	if networkName == "" {
-		networkName = strings.TrimSpace(s.store.GetSetting(model.SettingBrandName))
+	venueName := strings.TrimSpace(s.store.GetSetting(model.SettingSiteName))
+	if venueName == "" {
+		venueName = strings.TrimSpace(s.store.GetSetting(model.SettingBrandName))
 	}
-	if networkName == "" {
-		networkName = strings.TrimSpace(s.store.GetSetting(model.SettingSiteName))
-	}
-	if networkName == "" {
-		networkName = strings.TrimSpace(s.cfg.SiteName)
+	if venueName == "" {
+		venueName = strings.TrimSpace(s.cfg.SiteName)
 	}
 	plain := make([]plainCoupon, 0, count)
 	coupons := make([]model.Coupon, 0, count)
@@ -1110,7 +1107,7 @@ func (s *Server) adminCouponCreate(w http.ResponseWriter, r *http.Request) {
 		"SpeedUpKbps":     speedUp,
 		"PortalURL":       portalURL,
 		"PortalBase":      portalBase,
-		"NetworkName":     networkName,
+		"VenueName":       venueName,
 		"Coupons":         plain,
 		"ValidTo":         validTo,
 	})

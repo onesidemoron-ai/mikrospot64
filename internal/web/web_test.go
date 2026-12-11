@@ -562,6 +562,9 @@ func TestSetupLoginAndPlanCreation(t *testing.T) {
 	if err := st.SetSetting(model.SettingWiFiPassword, "wifi-pass"); err != nil {
 		t.Fatal(err)
 	}
+	if err := st.SetSetting(model.SettingSiteName, "Глэмпинг"); err != nil {
+		t.Fatal(err)
+	}
 	resp, err = client.Get(ts.URL + "/coupons")
 	if err != nil {
 		t.Fatal(err)
@@ -597,8 +600,8 @@ func TestSetupLoginAndPlanCreation(t *testing.T) {
 	if !strings.Contains(body, "http://portal.test") {
 		t.Fatal("coupon print must show the public portal URL")
 	}
-	if !strings.Contains(body, "HotelWiFi") {
-		t.Fatal("coupon print must show the Wi-Fi network name")
+	if !strings.Contains(body, `<div class="coupon-brand">Глэмпинг</div>`) {
+		t.Fatal("coupon print must show the venue name from settings")
 	}
 
 	resp, err = client.Get(ts.URL + "/vouchers")
