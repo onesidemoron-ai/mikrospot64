@@ -229,6 +229,7 @@ type Entitlement struct {
 	ManualTraffic int64  `json:"manual_traffic"`
 	ManualSpeedDn int    `json:"manual_speed_down"`
 	ManualSpeedUp int    `json:"manual_speed_up"`
+	CouponSpeed   bool   `json:"coupon_speed"`
 	Source        string `json:"source"`
 	Active        bool   `json:"active"`
 	LastResetAt   int64  `json:"-"`

@@ -1043,7 +1043,9 @@ func (s *Server) adminCouponCreate(w http.ResponseWriter, r *http.Request) {
 	}
 	type plainCoupon struct {
 		Code string
+		QR   string
 	}
+	portalURL := s.hotspotPortalURL()
 	plain := make([]plainCoupon, 0, count)
 	coupons := make([]model.Coupon, 0, count)
 	for i := 0; i < count; i++ {
@@ -1062,7 +1064,11 @@ func (s *Server) adminCouponCreate(w http.ResponseWriter, r *http.Request) {
 			MaxUses:         1,
 			ValidTo:         validTo,
 		})
-		plain = append(plain, plainCoupon{Code: code})
+		qr := ""
+		if portalURL != "" {
+			qr = qrDataURI(portalURL + "?coupon=" + url.QueryEscape(code) + "&auto=1")
+		}
+		plain = append(plain, plainCoupon{Code: code, QR: qr})
 	}
 	batch := model.CouponBatch{
 		Name:      name,
@@ -2255,6 +2261,7 @@ type userRow struct {
 	ThrottleUntil    int64
 	SpeedDown        int
 	SpeedUp          int
+	SpeedSource      string
 	EndsAt           int64
 	Manual           []string
 	AdExempt         bool
@@ -2262,6 +2269,9 @@ type userRow struct {
 
 func entitlementSpeedSource(ent model.Entitlement, plan model.Plan) string {
 	if ent.ManualSpeedDn > 0 || ent.ManualSpeedUp > 0 {
+		if ent.CouponSpeed {
+			return "купон"
+		}
 		return "вручную"
 	}
 	if ent.Throttled {
@@ -2289,7 +2299,11 @@ func manualOverrides(ent model.Entitlement, plan model.Plan) []string {
 	}
 
 	if ent.ManualSpeedDn > 0 || ent.ManualSpeedUp > 0 {
-		out = append(out, "скорость вручную: "+formatRateKbps(ent.ManualSpeedDn)+"/"+formatRateKbps(ent.ManualSpeedUp))
+		label := "вручную"
+		if ent.CouponSpeed {
+			label = "купона"
+		}
+		out = append(out, "скорость "+label+": "+formatRateKbps(ent.ManualSpeedDn)+"/"+formatRateKbps(ent.ManualSpeedUp))
 	} else if ent.Throttled {
 		wantDown, wantUp := plan.ThrottleDownKbps, plan.ThrottleUpKbps
 		if wantDown <= 0 {
@@ -2367,6 +2381,7 @@ func (s *Server) fillUserQuota(row *userRow, userID string) {
 			row.TrafficExhausted = ent.TrafficExhausted(plan)
 			row.SpeedLimited, row.ThrottleDown, row.ThrottleUp, row.ThrottleUntil = s.throttleInfo(ent, plan)
 			row.SpeedDown, row.SpeedUp = ent.EffectiveSpeeds(plan)
+			row.SpeedSource = entitlementSpeedSource(ent, plan)
 			row.Manual = manualOverrides(ent, plan)
 		}
 	}

@@ -292,6 +292,53 @@ func TestComboCouponAppliesTimeAndSpeed(t *testing.T) {
 	}
 }
 
+func TestCouponSpeedOverridesPostLimit(t *testing.T) {
+	svc, st, cfg := testService(t)
+	plan, err := st.GetPlanByCode("voucher")
+	if err != nil {
+		t.Fatal(err)
+	}
+	voucher := model.Voucher{
+		ID: "v_speed", Login: "speed-guest", PasswordHash: security.HashSecret("speed-pass"),
+		PlanID: plan.ID, Status: model.StateActive, MaxUses: 1,
+	}
+	if err := st.CreateVoucherBatch(model.VoucherBatch{Name: "speed", PlanID: plan.ID, Count: 1}, []model.Voucher{voucher}); err != nil {
+		t.Fatal(err)
+	}
+	grant, err := svc.VoucherLogin("speed-guest", "speed-pass", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ent, err := st.GetActiveEntitlement(grant.UserID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := st.SetEntitlementThrottled(ent.ID, 4096, 4096); err != nil {
+		t.Fatal(err)
+	}
+	code := "CPN-SPEED-12345678"
+	coupon := model.Coupon{
+		ID: "c_speed", CodeHMAC: security.HMAC(cfg.MasterKey, code), CodeHash: security.HashSecret(code),
+		Type: model.CouponSpeed, Value: 1000, MaxUses: 1,
+	}
+	if err := st.CreateCouponBatch(model.CouponBatch{Name: "speed", Type: model.CouponSpeed, Value: 1000, Count: 1}, []model.Coupon{coupon}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.RedeemCoupon(grant.UserID, code, ""); err != nil {
+		t.Fatalf("redeem speed coupon: %v", err)
+	}
+	ent, err = st.GetActiveEntitlement(grant.UserID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !ent.CouponSpeed || ent.ManualSpeedDn != 1000 || ent.ManualSpeedUp != 1000 {
+		t.Fatalf("coupon speed not stored: %+v", ent)
+	}
+	if down, up := ent.EffectiveSpeeds(plan); down != 1000 || up != 1000 {
+		t.Fatalf("effective speed = %d/%d, want coupon 1000/1000", down, up)
+	}
+}
+
 func TestExpiredFreePlanKeepsOriginalPlan(t *testing.T) {
 	svc, st, _ := testService(t)
 	now := store.Now()

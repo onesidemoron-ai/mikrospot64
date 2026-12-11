@@ -1127,6 +1127,49 @@
       $('voucher-btn').click();
     }
   })();
+
+  // Direct link from a printed coupon QR: prefill the code and apply it when
+  // the portal already knows the user or has a phone number to bind it to.
+  (function () {
+    var params = new URLSearchParams(location.search);
+    var code = params.get('coupon') || '';
+    if (!code) return;
+    ['coupon-code-main', 'session-coupon', 'ended-coupon'].forEach(function (id) {
+      var el = $(id);
+      if (el) { el.value = code; el.dispatchEvent(new Event('input')); }
+    });
+    if (params.get('auto') !== '1') return;
+    function clearURL() {
+      try { history.replaceState(null, '', location.pathname + location.hash); } catch (e) {}
+    }
+    function tryApply() {
+      if (!$('session-card').hidden && $('session-coupon').value) {
+        $('session-coupon-btn').click();
+        clearURL();
+        return true;
+      }
+      if (!$('session-ended').hidden && $('ended-coupon').value) {
+        $('ended-coupon-btn').click();
+        clearURL();
+        return true;
+      }
+      if ($('phone').value.replace(/\D/g, '').length >= 10) {
+        $('coupon-main-btn').click();
+        clearURL();
+        return true;
+      }
+      $('coupon-main-msg').textContent = 'Введите номер телефона — купон применится автоматически.';
+      $('phone').focus();
+      return false;
+    }
+    setTimeout(tryApply, 700);
+    $('phone').addEventListener('input', function () {
+      if ($('session-card').hidden && $('session-ended').hidden &&
+          this.value.replace(/\D/g, '').length >= 10) {
+        setTimeout(function () { $('coupon-main-btn').click(); clearURL(); }, 0);
+      }
+    });
+  })();
 })();
 </script>
 {{template "foot" .}}

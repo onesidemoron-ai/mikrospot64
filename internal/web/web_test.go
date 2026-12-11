@@ -585,6 +585,9 @@ func TestSetupLoginAndPlanCreation(t *testing.T) {
 	if !regexp.MustCompile(`[A-Z2-9]{3}-[A-Z2-9]{3}-[A-Z2-9]{3}`).MatchString(body) {
 		t.Fatalf("coupon code is not in XXX-XXX-XXX format: %s", body)
 	}
+	if !strings.Contains(body, "data:image/png;base64,") || !strings.Contains(body, "Печать купонов A4") {
+		t.Fatal("coupon print QR is missing")
+	}
 
 	resp, err = client.Get(ts.URL + "/vouchers")
 	if err != nil {

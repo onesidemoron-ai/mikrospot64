@@ -89,6 +89,9 @@ func TestEntitlementSpeedSource(t *testing.T) {
 	if got := entitlementSpeedSource(model.Entitlement{ManualSpeedDn: 20000, ManualSpeedUp: 20000}, plan); got != "вручную" {
 		t.Fatalf("manual speed source = %q", got)
 	}
+	if got := entitlementSpeedSource(model.Entitlement{ManualSpeedDn: 40000, ManualSpeedUp: 40000, CouponSpeed: true}, plan); got != "купон" {
+		t.Fatalf("coupon speed source = %q", got)
+	}
 	if got := entitlementSpeedSource(model.Entitlement{Throttled: true}, plan); got != "после лимита" {
 		t.Fatalf("throttle speed source = %q", got)
 	}

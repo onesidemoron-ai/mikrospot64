@@ -16,19 +16,55 @@
       {{else}}тариф {{.Value}}{{end}}
       {{if .ValidTo}} · до {{ts .ValidTo}}{{end}}
     </p>
-    <table class="table compact">
-      <thead><tr><th>#</th><th>Код</th></tr></thead>
+    <table class="table compact no-print">
+      <thead><tr><th>#</th><th>Код</th><th>QR</th></tr></thead>
       <tbody>
       {{range $i, $c := .Coupons}}
-        <tr><td>{{$i}}</td><td><code>{{$c.Code}}</code></td></tr>
+        <tr><td>{{$i}}</td><td><code>{{$c.Code}}</code></td><td>{{if $c.QR}}<img src="{{safeURL $c.QR}}" alt="QR купона" style="width:90px;height:90px"></td>{{end}}</tr>
       {{end}}
       </tbody>
     </table>
-    <div class="row">
-      <button class="btn ghost" type="button" onclick="window.print()">Печать</button>
+    <div class="row no-print">
+      <button class="btn ghost" type="button" onclick="window.print()">Печать купонов A4</button>
       <a class="btn" href="/coupons">К купонам</a>
+    </div>
+
+    <div class="coupon-print">
+      {{range .Coupons}}
+      <div class="coupon-card">
+        <div class="coupon-brand">MikroSpot64</div>
+        <h2>Купон</h2>
+        <div class="coupon-code">{{.Code}}</div>
+        {{if .QR}}<img src="{{safeURL .QR}}" alt="QR для активации купона" class="coupon-qr">{{end}}
+        <p>Отсканируйте QR-код камерой телефона — код подставится на портале автоматически.</p>
+        <p class="muted">Или введите код вручную на странице подключения к Wi-Fi.</p>
+      </div>
+      {{end}}
     </div>
   </section>
 </main>
+<style>
+  .coupon-print { display: none; }
+  .coupon-card {
+    box-sizing: border-box; width: 210mm; height: 147mm; padding: 10mm;
+    background: #fff; color: #111; border: 1px dashed #bbb;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center; page-break-inside: avoid; break-inside: avoid;
+  }
+  .coupon-brand { font-weight: 800; font-size: 13pt; color: #0b67d1; }
+  .coupon-card h2 { font-size: 22pt; margin: 3mm 0; }
+  .coupon-code { font-family: monospace; font-size: 28pt; font-weight: 800; letter-spacing: .08em; margin: 2mm 0 4mm; }
+  .coupon-qr { width: 48mm; height: 48mm; image-rendering: pixelated; }
+  .coupon-card p { max-width: 150mm; margin: 2mm 0 0; font-size: 10pt; color: #444; }
+  .coupon-card .muted { font-size: 9pt; color: #777; }
+  @media print {
+    @page { size: A4; margin: 0; }
+    body { background: #fff !important; }
+    .adminbar, .no-print, .footer, .flash { display: none !important; }
+    .container { max-width: none !important; padding: 0 !important; margin: 0 !important; }
+    .coupon-print { display: block; }
+    .coupon-card:nth-child(2n) { page-break-after: always; break-after: page; }
+  }
+</style>
 {{template "foot" .}}
 {{end}}

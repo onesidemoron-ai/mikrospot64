@@ -53,7 +53,7 @@
             {{if .HasQuota}}
               {{if .TimeUnlimited}}время: ∞{{else}}время: {{.RemainingSec | duration}}{{end}}<br>
               трафик: {{if .TrafficUnlimited}}∞{{else if .TrafficExhausted}}исчерпан{{else}}{{.TrafficLeft | bytes}}{{end}}
-              {{if .SpeedDown}}<br><span class="muted small-text">скорость: {{rate .SpeedDown}}/{{rate .SpeedUp}}{{if .SpeedLimited}} (после лимита){{end}}</span>{{end}}
+              {{if .SpeedDown}}<br><span class="muted small-text">скорость: {{ratePair .SpeedDown .SpeedUp}}{{if .SpeedSource}} ({{.SpeedSource}}){{end}}</span>{{end}}
               {{if .EndsAt}}<br><span class="muted small-text">доступ до {{ts .EndsAt}}</span>{{end}}
             {{else}}—{{end}}
           </td>

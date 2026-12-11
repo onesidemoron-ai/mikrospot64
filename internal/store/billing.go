@@ -259,11 +259,11 @@ func (s *Store) CreateEntitlement(e model.Entitlement) (string, error) {
 	}
 	_, err := s.db.Exec(`INSERT INTO entitlements(id, user_id, plan_id, starts_at, ends_at, traffic_left,
 		traffic_quota, speed_down_kbps, speed_up_kbps, throttled, plan_duration_sec, plan_traffic_bytes,
-		manual_traffic, manual_speed_down, manual_speed_up, last_ad_at, last_active_at, source, active, ended_at, revoked_at)
-		VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+		manual_traffic, manual_speed_down, manual_speed_up, coupon_speed, last_ad_at, last_active_at, source, active, ended_at, revoked_at)
+		VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
 		e.ID, e.UserID, e.PlanID, e.StartsAt, e.EndsAt, e.TrafficLeft, e.TrafficQuota,
 		e.SpeedDownKbps, e.SpeedUpKbps, boolInt(e.Throttled), e.PlanDuration, e.PlanTraffic,
-		e.ManualTraffic, e.ManualSpeedDn, e.ManualSpeedUp, e.LastAdAt, e.LastActiveAt, e.Source, boolInt(e.Active),
+		e.ManualTraffic, e.ManualSpeedDn, e.ManualSpeedUp, boolInt(e.CouponSpeed), e.LastAdAt, e.LastActiveAt, e.Source, boolInt(e.Active),
 		e.EndedAt, e.RevokedAt)
 	return e.ID, err
 }
@@ -271,19 +271,20 @@ func (s *Store) CreateEntitlement(e model.Entitlement) (string, error) {
 // GetActiveEntitlement returns the newest active entitlement for a user.
 func (s *Store) GetActiveEntitlement(userID string) (model.Entitlement, error) {
 	var e model.Entitlement
-	var active, throttled int
+	var active, throttled, couponSpeed int
 	err := s.db.QueryRow(`SELECT id, user_id, plan_id, starts_at, ends_at, traffic_left, traffic_quota,
 		speed_down_kbps, speed_up_kbps, throttled, plan_duration_sec, plan_traffic_bytes,
-		manual_traffic, manual_speed_down, manual_speed_up,
+		manual_traffic, manual_speed_down, manual_speed_up, coupon_speed,
 		last_ad_at, last_active_at, source, active, ended_at, revoked_at FROM entitlements
 		WHERE user_id = ? AND active = 1 AND (ends_at = 0 OR ends_at > ?)
 		ORDER BY starts_at DESC, rowid DESC LIMIT 1`, userID, Now()).
 		Scan(&e.ID, &e.UserID, &e.PlanID, &e.StartsAt, &e.EndsAt, &e.TrafficLeft, &e.TrafficQuota,
 			&e.SpeedDownKbps, &e.SpeedUpKbps, &throttled, &e.PlanDuration, &e.PlanTraffic,
-			&e.ManualTraffic, &e.ManualSpeedDn, &e.ManualSpeedUp, &e.LastAdAt, &e.LastActiveAt, &e.Source, &active,
+			&e.ManualTraffic, &e.ManualSpeedDn, &e.ManualSpeedUp, &couponSpeed, &e.LastAdAt, &e.LastActiveAt, &e.Source, &active,
 			&e.EndedAt, &e.RevokedAt)
 	e.Active = intBool(active)
 	e.Throttled = intBool(throttled)
+	e.CouponSpeed = intBool(couponSpeed)
 	return e, err
 }
 
@@ -291,18 +292,19 @@ func (s *Store) GetActiveEntitlement(userID string) (model.Entitlement, error) {
 // EndsAt has passed. It is used by the session enforcer to detect expiry.
 func (s *Store) GetLatestEntitlement(userID string) (model.Entitlement, error) {
 	var e model.Entitlement
-	var active, throttled int
+	var active, throttled, couponSpeed int
 	err := s.db.QueryRow(`SELECT id, user_id, plan_id, starts_at, ends_at, traffic_left, traffic_quota,
 		speed_down_kbps, speed_up_kbps, throttled, plan_duration_sec, plan_traffic_bytes,
-		manual_traffic, manual_speed_down, manual_speed_up,
+		manual_traffic, manual_speed_down, manual_speed_up, coupon_speed,
 		last_ad_at, last_active_at, source, active, ended_at, revoked_at FROM entitlements
 		WHERE user_id = ? AND active = 1 ORDER BY starts_at DESC, rowid DESC LIMIT 1`, userID).
 		Scan(&e.ID, &e.UserID, &e.PlanID, &e.StartsAt, &e.EndsAt, &e.TrafficLeft, &e.TrafficQuota,
 			&e.SpeedDownKbps, &e.SpeedUpKbps, &throttled, &e.PlanDuration, &e.PlanTraffic,
-			&e.ManualTraffic, &e.ManualSpeedDn, &e.ManualSpeedUp, &e.LastAdAt, &e.LastActiveAt, &e.Source, &active,
+			&e.ManualTraffic, &e.ManualSpeedDn, &e.ManualSpeedUp, &couponSpeed, &e.LastAdAt, &e.LastActiveAt, &e.Source, &active,
 			&e.EndedAt, &e.RevokedAt)
 	e.Active = intBool(active)
 	e.Throttled = intBool(throttled)
+	e.CouponSpeed = intBool(couponSpeed)
 	return e, err
 }
 
@@ -316,18 +318,19 @@ func (s *Store) HasEntitlementHistory(userID string) bool {
 // GetLastEntitlement returns the newest entitlement regardless of active flag.
 func (s *Store) GetLastEntitlement(userID string) (model.Entitlement, error) {
 	var e model.Entitlement
-	var active, throttled int
+	var active, throttled, couponSpeed int
 	err := s.db.QueryRow(`SELECT id, user_id, plan_id, starts_at, ends_at, traffic_left, traffic_quota,
 		speed_down_kbps, speed_up_kbps, throttled, plan_duration_sec, plan_traffic_bytes,
-		manual_traffic, manual_speed_down, manual_speed_up,
+		manual_traffic, manual_speed_down, manual_speed_up, coupon_speed,
 		last_ad_at, last_active_at, source, active, ended_at, revoked_at FROM entitlements
 		WHERE user_id = ? ORDER BY starts_at DESC, rowid DESC LIMIT 1`, userID).
 		Scan(&e.ID, &e.UserID, &e.PlanID, &e.StartsAt, &e.EndsAt, &e.TrafficLeft, &e.TrafficQuota,
 			&e.SpeedDownKbps, &e.SpeedUpKbps, &throttled, &e.PlanDuration, &e.PlanTraffic,
-			&e.ManualTraffic, &e.ManualSpeedDn, &e.ManualSpeedUp, &e.LastAdAt, &e.LastActiveAt, &e.Source, &active,
+			&e.ManualTraffic, &e.ManualSpeedDn, &e.ManualSpeedUp, &couponSpeed, &e.LastAdAt, &e.LastActiveAt, &e.Source, &active,
 			&e.EndedAt, &e.RevokedAt)
 	e.Active = intBool(active)
 	e.Throttled = intBool(throttled)
+	e.CouponSpeed = intBool(couponSpeed)
 	return e, err
 }
 
@@ -426,7 +429,17 @@ func (s *Store) AddEntitlementTrafficManual(id string, bytes int64) error {
 // it even when traffic is added later.
 func (s *Store) SetEntitlementManualSpeed(id string, down, up int) error {
 	_, err := s.db.Exec(`UPDATE entitlements SET speed_down_kbps = ?, speed_up_kbps = ?,
-		manual_speed_down = ?, manual_speed_up = ?, active = 1, ended_at = 0 WHERE id = ?`,
+		manual_speed_down = ?, manual_speed_up = ?, coupon_speed = 0, active = 1, ended_at = 0 WHERE id = ?`,
+		down, up, down, up, id)
+	return err
+}
+
+// SetEntitlementCouponSpeed applies a coupon speed override. It uses the same
+// persistent override fields as an administrator speed change, but keeps a flag
+// so the UI can show that the speed came from a coupon.
+func (s *Store) SetEntitlementCouponSpeed(id string, down, up int) error {
+	_, err := s.db.Exec(`UPDATE entitlements SET speed_down_kbps = ?, speed_up_kbps = ?,
+		manual_speed_down = ?, manual_speed_up = ?, coupon_speed = 1, active = 1, ended_at = 0 WHERE id = ?`,
 		down, up, down, up, id)
 	return err
 }

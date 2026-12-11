@@ -1032,10 +1032,9 @@ func (s *Service) RedeemCoupon(userID, code, deviceID string) (string, error) {
 		result = "+" + humanDuration(coupon.Value) + " времени"
 	case model.CouponSpeed:
 		up := int(coupon.Value)
-		if err := s.store.SetEntitlementSpeed(ent.ID, int(coupon.Value), up); err != nil {
+		if err := s.store.SetEntitlementCouponSpeed(ent.ID, int(coupon.Value), up); err != nil {
 			return fail(err)
 		}
-		_ = s.store.ClearEntitlementThrottle(ent.ID)
 		result = "скорость до " + humanRate(int(coupon.Value))
 	case model.CouponCombo:
 		parts := make([]string, 0, 3)
@@ -1056,10 +1055,9 @@ func (s *Service) RedeemCoupon(userID, code, deviceID string) (string, error) {
 			if up <= 0 {
 				up = coupon.SpeedDownKbps
 			}
-			if err := s.store.SetEntitlementSpeed(ent.ID, coupon.SpeedDownKbps, up); err != nil {
+			if err := s.store.SetEntitlementCouponSpeed(ent.ID, coupon.SpeedDownKbps, up); err != nil {
 				return fail(err)
 			}
-			_ = s.store.ClearEntitlementThrottle(ent.ID)
 			parts = append(parts, "скорость до "+humanRate(coupon.SpeedDownKbps))
 		} else if coupon.AddTrafficBytes > 0 {
 			if plan, perr := s.store.GetPlan(ent.PlanID); perr == nil {

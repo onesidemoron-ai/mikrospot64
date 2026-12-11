@@ -1,0 +1,1 @@
+ALTER TABLE entitlements ADD COLUMN coupon_speed INTEGER NOT NULL DEFAULT 0;
