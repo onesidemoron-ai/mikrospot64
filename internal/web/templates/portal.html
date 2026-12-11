@@ -1028,7 +1028,10 @@
     if (!code) { $('ended-coupon-msg').textContent = 'Введите код купона.'; return; }
     $('ended-coupon-msg').textContent = '';
     api('/api/v1/coupon/redeem', { code: code })
-      .then(function (j) { $('ended-coupon-msg').textContent = 'Купон применён: ' + (j.result || 'ok'); loadSession(); })
+      .then(function (j) {
+        $('ended-coupon-msg').textContent = 'Купон применён: ' + (j.result || 'ok');
+        if (j.grant) { handleGrant(j); } else { loadSession(); }
+      })
       .catch(function (e) { $('ended-coupon-msg').textContent = e.message; });
   });
   $('ended-voucher-btn').addEventListener('click', function () {
