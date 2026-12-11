@@ -588,6 +588,9 @@ func TestSetupLoginAndPlanCreation(t *testing.T) {
 	if !strings.Contains(body, "data:image/png;base64,") || !strings.Contains(body, "Печать купонов A4") {
 		t.Fatal("coupon print QR is missing")
 	}
+	if !strings.Contains(body, "http://portal.test") {
+		t.Fatal("coupon print must show the public portal URL")
+	}
 
 	resp, err = client.Get(ts.URL + "/vouchers")
 	if err != nil {
