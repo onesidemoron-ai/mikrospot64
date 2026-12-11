@@ -1046,6 +1046,10 @@ func (s *Server) adminCouponCreate(w http.ResponseWriter, r *http.Request) {
 		QR   string
 	}
 	portalURL := s.hotspotPortalURL()
+	portalBase := strings.TrimRight(strings.TrimSpace(s.store.GetSetting(model.SettingPortalBaseURL)), "/")
+	if portalBase == "" {
+		portalBase = strings.TrimRight(strings.TrimSpace(s.cfg.PortalBaseURL), "/")
+	}
 	plain := make([]plainCoupon, 0, count)
 	coupons := make([]model.Coupon, 0, count)
 	for i := 0; i < count; i++ {
@@ -1095,6 +1099,7 @@ func (s *Server) adminCouponCreate(w http.ResponseWriter, r *http.Request) {
 		"SpeedDownKbps":   speedDown,
 		"SpeedUpKbps":     speedUp,
 		"PortalURL":       portalURL,
+		"PortalBase":      portalBase,
 		"Coupons":         plain,
 		"ValidTo":         validTo,
 	})
