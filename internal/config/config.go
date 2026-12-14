@@ -112,7 +112,7 @@ func Load() (*Config, error) {
 		RadiusAcctAddr:    env("RADIUS_ACCT_ADDR", ":1813"),
 		RadiusCoaAddr:     env("RADIUS_COA_ADDR", ":3799"),
 		AuthPrimary:       env("AUTH_PRIMARY", "call"),
-		AuthFallback:      env("AUTH_FALLBACK", "sms"),
+		AuthFallback:      env("AUTH_FALLBACK", "none"),
 		SMSDefaultCountry: env("SMS_DEFAULT_COUNTRY", "RU"),
 		LogLevel:          env("LOG_LEVEL", "info"),
 		SIPListen:         env("SIP_LISTEN", ":5060"),

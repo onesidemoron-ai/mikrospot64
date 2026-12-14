@@ -29,7 +29,7 @@
     <table class="table compact">
       <thead><tr><th>Требование</th><th>Реализация</th></tr></thead>
       <tbody>
-        <tr><td>Идентификация до доступа</td><td>Звонок, СМС, купон, ваучер или логин. Купон и ваучер можно выдавать на ресепшене после проверки данных гостя. Без успешной авторизации HotSpot не выпускает в интернет.</td></tr>
+        <tr><td>Идентификация до доступа</td><td>Звонок, купон, ваучер, логин или ручное подтверждение администратором. Купон и ваучер можно выдавать на ресепшене после проверки данных гостя. Без успешной авторизации HotSpot не выпускает в интернет.</td></tr>
         <tr><td>Журнал сессий</td><td>Время входа и выхода, телефон в защищённом виде, MAC, IP, NAS, тариф, трафик и причина завершения.</td></tr>
         <tr><td>Срок хранения</td><td>Настраивается в «Настройках». По умолчанию 365 дней. Логи фильтруются и выгружаются в Excel.</td></tr>
         <tr><td>Защита данных</td><td>Телефоны — HMAC, пароли и секреты — шифрование, доступ — роли, TOTP и CIDR, действия администраторов — в журнале.</td></tr>
@@ -61,7 +61,7 @@
 
     <h2>Чек-лист перед запуском</h2>
     <ol class="steps">
-      <li>Определите сценарий идентификации: звонок, СМС, купон/ваучер или логин.</li>
+      <li>Определите сценарий идентификации: звонок, купон/ваучер, логин или ручное подтверждение администратором.</li>
       <li>Настройте HTTPS и домен для портала.</li>
       <li>Установите срок хранения логов и проверьте выгрузку.</li>
       <li>Разграничьте доступ администраторов и включите TOTP.</li>
@@ -143,7 +143,6 @@ set layer-dir=/usb1/ld registry-url=https://registry-1.docker.io tmpdir=/usb1/td
 /container envs
 add key=ADMIN_BASE_URL list=ENV_HS value=http://auth.example.ru:8081
 add key=APP_ENV list=ENV_HS value=prod
-add key=AUTH_FALLBACK list=ENV_HS value=sms
 add key=AUTH_PRIMARY list=ENV_HS value=call
 add key=CURRENCY list=ENV_HS value=RUB
 add key=DATA_DIR list=ENV_HS value=/data
@@ -158,8 +157,6 @@ add key=RADIUS_SECRET list=ENV_HS value=CHANGE_ME
 add key=SIP_ENABLED list=ENV_HS value=true
 add key=SIP_EXTERNAL_IP list=ENV_HS value=""
 add key=SITE_NAME list=ENV_HS value=""
-add key=SMS_ALLOWED_COUNTRIES list=ENV_HS value=RU,KZ,BY
-add key=SMS_DEFAULT_COUNTRY list=ENV_HS value=RU
 add key=TZ list=ENV_HS value=Europe/Moscow
 /container mounts
 add dst=/data list=MOUNT_HS src=/usb1/hotspot-data</code></pre>

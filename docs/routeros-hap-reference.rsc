@@ -3,7 +3,6 @@ set layer-dir=/usb1/ld registry-url=https://registry-1.docker.io tmpdir=/usb1/td
 /container envs
 add key=ADMIN_BASE_URL list=ENV_HS value=http://auth.example.ru:8081
 add key=APP_ENV list=ENV_HS value=prod
-add key=AUTH_FALLBACK list=ENV_HS value=sms
 add key=AUTH_PRIMARY list=ENV_HS value=call
 add key=CURRENCY list=ENV_HS value=RUB
 add key=DATA_DIR list=ENV_HS value=/data
@@ -18,8 +17,6 @@ add key=RADIUS_SECRET list=ENV_HS value=CHANGE_ME
 add key=SIP_ENABLED list=ENV_HS value=true
 add key=SIP_EXTERNAL_IP list=ENV_HS value=""
 add key=SITE_NAME list=ENV_HS value=""
-add key=SMS_ALLOWED_COUNTRIES list=ENV_HS value=RU,KZ,BY
-add key=SMS_DEFAULT_COUNTRY list=ENV_HS value=RU
 add key=TZ list=ENV_HS value=Europe/Moscow
 /container mounts
 add dst=/data list=MOUNT_HS src=/usb1/hotspot-data

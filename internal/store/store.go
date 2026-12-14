@@ -174,7 +174,7 @@ func (s *Store) seed() error {
 		model.SettingTimezone:       "Europe/Moscow",
 		model.SettingCurrency:       "RUB",
 		model.SettingAuthPrimary:    model.MethodCall,
-		model.SettingAuthFallback:   model.MethodSMS,
+		model.SettingAuthFallback:   "none",
 		model.SettingSetupComplete:  "false",
 		model.SettingPortalBaseURL:  "",
 		model.SettingSIPNumber:      "",
@@ -190,6 +190,7 @@ func (s *Store) seed() error {
 		model.SettingHotspotTemplateWindows: "",
 		model.SettingHotspotTemplateDefault: "",
 		model.SettingHotspotLoginURL:        "",
+		model.SettingRedirectURL:            "https://MikroSpot.ru",
 		model.SettingBrandName:              "",
 		model.SettingBrandIcon:              "",
 		model.SettingLogRetentionDays:       "365",
@@ -246,6 +247,7 @@ func (s *Store) createDefaultPlans() error {
 		SpeedDownKbps: 10240, SpeedUpKbps: 10240,
 		CountActiveTime: true, ReuseIntervalMin: 1440, AdRequired: true,
 		IdleTimeoutMin: 5, DenyReauth: true, Active: true,
+		RedirectURL: "https://MikroSpot.ru",
 	}}
 	durations := []struct {
 		code, name string
@@ -265,6 +267,7 @@ func (s *Store) createDefaultPlans() error {
 			DurationSec: d.days * 86400, TrafficBytes: 1 << 30,
 			SpeedDownKbps: 10240, SpeedUpKbps: 10240,
 			ThrottleDownKbps: 4096, ThrottleUpKbps: 4096, DenyReauth: true, Active: true,
+			RedirectURL: "https://MikroSpot.ru",
 		})
 	}
 	for _, p := range plans {

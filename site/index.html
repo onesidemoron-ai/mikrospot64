@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>MikroSpot64 — бесплатная авторизация Wi-Fi для MikroTik</title>
-  <meta name="description" content="MikroSpot64 — бесплатная система авторизации гостевого Wi-Fi для MikroTik HotSpot. Без подписки, SMS не обязателен, данные на вашем оборудовании. Авторизация и RADIUS на MikroTik, точки доступа — любые с VLAN.">
+  <meta name="description" content="MikroSpot64 — бесплатная система авторизации гостевого Wi-Fi для MikroTik HotSpot. Без подписки, данные на вашем оборудовании. Авторизация и RADIUS на MikroTik, точки доступа — любые с VLAN.">
   <meta property="og:title" content="MikroSpot64 — бесплатная авторизация Wi-Fi для MikroTik">
   <meta property="og:description" content="Гостевой Wi-Fi для отелей, кафе и клубов. Бесплатная программа, без абонентской платы. Авторизация на MikroTik, точки доступа MikroTik/UniFi/Omada с VLAN.">
   <meta property="og:type" content="website">
@@ -302,11 +302,11 @@
       <div class="container hero-grid">
         <div>
           <span class="badge online">Бесплатно · Без подписки · Шлюз MikroTik</span>
-          <h1>Гостевой Wi-Fi для MikroTik без обязательного SMS и абонентской платы</h1>
+          <h1>Гостевой Wi-Fi для MikroTik без абонентской платы</h1>
           <p class="lead">
             <b>MikroSpot64</b> — система авторизации гостевого Wi-Fi для MikroTik HotSpot.
             Гость подключается, звонит на ваш номер и получает доступ. Или входит по купону,
-            ваучеру либо логину. СМС можно включить, если он нужен по вашему сценарию.
+            ваучеру либо логину. Если звонок недоступен, заявку подтверждает администратор.
             Портал — с вашим брендом, рекламой и статистикой.
           </p>
           <div class="hero-actions">
@@ -340,7 +340,7 @@
       <div class="container stats" aria-label="Коротко о продукте">
         <div class="stat"><b>0 ₽</b><span>стоимость программы</span></div>
         <div class="stat"><b>1</b><span>процесс и SQLite</span></div>
-        <div class="stat"><b>4</b><span>способа входа</span></div>
+        <div class="stat"><b>3</b><span>способа входа</span></div>
         <div class="stat"><b>ARM32 · ARM64 · amd64</b><span>RouterOS 7 и CHR</span></div>
       </div>
     </section>
@@ -370,7 +370,7 @@
           <div class="card">
             <div class="icon">📞</div>
             <h3>Авторизация</h3>
-            <p>Входящий звонок, купон, ваучер или логин и пароль. СМС — опционально, если нужен по требованиям.</p>
+            <p>Входящий звонок, купон, ваучер, логин и пароль или ручное подтверждение администратором.</p>
             <ul>
               <li>Несколько SIP-транков</li>
               <li>Любой формат номера</li>
@@ -466,7 +466,7 @@
         <div class="sub-section">
           <div class="section-head">
             <h2 id="vouchers">Вход по ваучерам и купонам</h2>
-            <p>Ваучер выдаёт доступ с нуля, купон продлевает или меняет уже действующий доступ. Оба способа работают без SMS и без звонка.</p>
+            <p>Ваучер выдаёт доступ с нуля, купон продлевает или меняет уже действующий доступ. Оба способа работают без звонка.</p>
           </div>
           <div class="grid grid-2">
             <div class="card">
@@ -525,20 +525,10 @@
 
         <div class="sub-section">
           <div class="section-head">
-            <h2 id="sms-vs-call">SMS за 10 ₽ или SIP-номер за 300 ₽ в месяц</h2>
-            <p>Авторизация по звонку обычно дешевле, чем SMS на каждом подключении. Гость звонит на ваш номер, сервер не поднимает трубку, сразу завершает вызов и сопоставляет Caller ID.</p>
+            <h2 id="call-auth">Авторизация по звонку</h2>
+            <p>Гость вводит номер на портале и звонит на ваш SIP-номер. Сервер не поднимает трубку, сразу завершает вызов и сопоставляет Caller ID.</p>
           </div>
           <div class="grid grid-2">
-            <div class="card">
-              <h3>SMS-авторизация</h3>
-              <ul>
-                <li>до 10 ₽ за одно сообщение;</li>
-                <li>платить за каждого гостя и повторные входы;</li>
-                <li>нужен SMS-шлюз, подпись отправителя и договор;</li>
-                <li>зависимость от доставки и модерации оператора.</li>
-              </ul>
-              <p class="muted">1000 SMS по 10 ₽ — это 10 000 ₽. 10 000 SMS — 100 000 ₽.</p>
-            </div>
             <div class="card">
               <h3>Звонок на SIP-номер</h3>
               <ul>
@@ -546,17 +536,25 @@
                 <li>звонок на номер обычно входит в тариф гостя;</li>
                 <li>трубка не поднимается: сервер сразу сбрасывает вызов;</li>
                 <li>Caller ID сопоставляется автоматически;</li>
-                <li>один номер обслуживает всех гостей филиала;</li>
-                <li>SMS-шлюз не обязателен.</li>
+                <li>один номер обслуживает всех гостей филиала.</li>
               </ul>
-              <p class="muted">Один номер на месяц дешевле, чем SMS на нескольких гостей. Цены и условия зависят от оператора и региона.</p>
+              <p class="muted">Цены и условия зависят от оператора и региона.</p>
+            </div>
+            <div class="card">
+              <h3>Если звонок недоступен</h3>
+              <ul>
+                <li>гость вводит ваучер, выданный на ресепшене;</li>
+                <li>или применяет купон на продление;</li>
+                <li>или оставляет заявку — её подтверждает администратор.</li>
+              </ul>
+              <p class="muted">Три сценария закрывают подключение без кодов подтверждения.</p>
             </div>
           </div>
           <div class="callout" style="margin-top:16px">
             <div class="callout-icon">☎</div>
             <div>
               <h3>Как это работает для гостя</h3>
-              <p>Гость вводит номер на портале и звонит на SIP-номер. Трубка не поднимается: сервер принимает вызов, сразу завершает его и по Caller ID открывает доступ. Гость не ждёт SMS и не вводит код.</p>
+              <p>Гость вводит номер на портале и звонит на SIP-номер. Трубка не поднимается: сервер принимает вызов, сразу завершает его и по Caller ID открывает доступ. Коды подтверждения не нужны.</p>
             </div>
           </div>
         </div>
@@ -570,10 +568,10 @@
             <table>
               <thead><tr><th>Роль</th><th>Что может</th><th>Ограничения</th></tr></thead>
               <tbody>
-                <tr><td><b>Владелец</b></td><td>Полный доступ ко всем разделам, включая администраторов, SIP, SMS, настройки и TLS.</td><td>—</td></tr>
-                <tr><td><b>Администратор</b></td><td>Все разделы и настройки: пользователи, тарифы, ваучеры, купоны, SIP, SMS, реклама, отчёты, TLS.</td><td>Не управляет администраторами.</td></tr>
+                <tr><td><b>Владелец</b></td><td>Полный доступ ко всем разделам, включая администраторов, SIP, настройки и TLS.</td><td>—</td></tr>
+                <tr><td><b>Администратор</b></td><td>Все разделы и настройки: пользователи, тарифы, ваучеры, купоны, SIP, реклама, отчёты, TLS.</td><td>Не управляет администраторами.</td></tr>
                 <tr><td><b>Оператор</b></td><td>Просмотр всех разделов; изменение пользователей, сессий, заявок, ваучеров и рекламы.</td><td>Без SIP, настроек, TLS, шаблона HotSpot и администраторов. Не может удалять пользователей и отключать тарифы.</td></tr>
-                <tr><td><b>Наблюдатель</b></td><td>Только просмотр разделов и отчётов.</td><td>Без SIP, SMS, настроек, TLS и администраторов.</td></tr>
+                <tr><td><b>Наблюдатель</b></td><td>Только просмотр разделов и отчётов.</td><td>Без SIP, настроек, TLS и администраторов.</td></tr>
               </tbody>
             </table>
           </div>
@@ -714,10 +712,10 @@
         </div>
 
         <div class="callout" style="margin-top:16px">
-          <div class="callout-icon" style="font-size:10px;font-weight:800">SMS</div>
+          <div class="callout-icon" style="font-size:10px;font-weight:800">ID</div>
           <div>
-            <h3>Когда нужна именно авторизация по СМС</h3>
-            <p>Закон требует идентификацию, а не конкретно СМС. СМС — один из способов подтвердить номер телефона. Если ваш юрист, оператор или внутренние правила требуют именно СМС-код, подключите SMS-шлюз. Если нет — используйте звонок, купон или ваучер, выданный после проверки гостя.</p>
+            <h3>Идентификация гостя</h3>
+            <p>Закон требует идентификацию пользователя, а не конкретный способ. Подтверждение входящим звонком, ваучер после проверки гостя или ручное подтверждение администратора закрывают эту задачу без дополнительных шлюзов.</p>
           </div>
         </div>
 
@@ -782,7 +780,6 @@ set layer-dir=/usb1/ld registry-url=https://registry-1.docker.io tmpdir=/usb1/td
 /container envs
 add key=ADMIN_BASE_URL list=ENV_HS value=http://auth.example.ru:8081
 add key=APP_ENV list=ENV_HS value=prod
-add key=AUTH_FALLBACK list=ENV_HS value=sms
 add key=AUTH_PRIMARY list=ENV_HS value=call
 add key=CURRENCY list=ENV_HS value=RUB
 add key=DATA_DIR list=ENV_HS value=/data
@@ -797,8 +794,6 @@ add key=RADIUS_SECRET list=ENV_HS value=CHANGE_ME
 add key=SIP_ENABLED list=ENV_HS value=true
 add key=SIP_EXTERNAL_IP list=ENV_HS value=""
 add key=SITE_NAME list=ENV_HS value=""
-add key=SMS_ALLOWED_COUNTRIES list=ENV_HS value=RU,KZ,BY
-add key=SMS_DEFAULT_COUNTRY list=ENV_HS value=RU
 add key=TZ list=ENV_HS value=Europe/Moscow
 /container mounts
 add dst=/data list=MOUNT_HS src=/usb1/hotspot-data</code></pre>
@@ -892,7 +887,7 @@ add action=accept dst-host=&lt;ДОМЕН-ПОРТАЛА&gt;</code></div>
           <table>
             <thead><tr><th>Порт</th><th>Протокол</th><th>Назначение</th></tr></thead>
             <tbody>
-              <tr><td><code>8080</code></td><td>HTTP</td><td>Портал гостей, публичный API, вебхуки SMS</td></tr>
+              <tr><td><code>8080</code></td><td>HTTP</td><td>Портал гостей, публичный API и вебхуки</td></tr>
               <tr><td><code>8081</code></td><td>HTTP</td><td>Мастер настройки и админка. Держите в LAN</td></tr>
               <tr><td><code>1812</code></td><td>UDP</td><td>RADIUS authentication</td></tr>
               <tr><td><code>1813</code></td><td>UDP</td><td>RADIUS accounting</td></tr>
@@ -939,7 +934,6 @@ add action=accept dst-host=&lt;ДОМЕН-ПОРТАЛА&gt;</code></div>
           <div class="card">
             <h3>Не обязательно</h3>
             <ul>
-              <li>SMS-шлюз;</li>
               <li>ClickHouse;</li>
               <li>PostgreSQL, Redis, внешние очереди;</li>
               <li>облако и абонентская плата.</li>
@@ -965,7 +959,7 @@ add action=accept dst-host=&lt;ДОМЕН-ПОРТАЛА&gt;</code></div>
         <div class="grid grid-3">
           <div class="card"><h3>Шлюз — MikroTik</h3><p>Авторизация и RADIUS работают на MikroTik. Точки доступа могут быть UniFi, Omada и другие с VLAN. Другие шлюзы авторизации не поддерживаются.</p></div>
           <div class="card"><h3>MIPS</h3><p>На MIPS-роутерах контейнер не запустится. Нужен ARM32/ARM64/amd64, CHR или внешний сервер.</p></div>
-          <div class="card"><h3>Звонок требует SIP</h3><p>Нужен SIP-транк и корректный Caller ID. SMS — опционально.</p></div>
+          <div class="card"><h3>Звонок требует SIP</h3><p>Нужен SIP-транк и корректный Caller ID. Без SIP остаются ваучеры, купоны и ручное подтверждение администратором.</p></div>
           <div class="card"><h3>HTTPS</h3><p>Для публичного портала нужен домен и сертификат.</p></div>
           <div class="card"><h3>FTP</h3><p>Передаёт данные без шифрования. Используйте доверенную сеть или VPN.</p></div>
           <div class="card"><h3>MAC можно подделать</h3><p>Подтверждение по MAC удобно, но это гостевой сценарий, а не строгая идентификация.</p></div>
@@ -984,8 +978,8 @@ add action=accept dst-host=&lt;ДОМЕН-ПОРТАЛА&gt;</code></div>
             <p>Да. Программа бесплатна: без абонентской платы, без лимита гостей и без обязательных платных модулей. Платить нужно только за настройку и внедрение, если вы не хотите делать это сами.</p>
           </details>
           <details>
-            <summary>Нужен ли SMS-шлюз?</summary>
-            <p>Нет. Закон требует идентификацию пользователя, а не конкретно SMS. Основной сценарий — входящий звонок. Если ваш юрист или оператор требует именно SMS-код, SMS можно подключить опционально.</p>
+            <summary>Как гость подтверждает номер?</summary>
+            <p>Входящим звонком на SIP-номер. Если звонок недоступен — ваучером, купоном или заявкой, которую подтверждает администратор.</p>
           </details>
           <details>
             <summary>Нужен ли ClickHouse?</summary>

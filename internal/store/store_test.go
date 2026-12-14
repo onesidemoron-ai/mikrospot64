@@ -136,6 +136,15 @@ func TestDefaultPlanSet(t *testing.T) {
 	if !free.CountActiveTime || free.ReuseIntervalMin != 1440 || !free.AdRequired || free.IdleTimeoutMin != 5 {
 		t.Fatalf("free plan defaults = %+v", free)
 	}
+	if free.RedirectURL != "https://MikroSpot.ru" {
+		t.Fatalf("free plan redirect = %q", free.RedirectURL)
+	}
+	if got := st.GetSetting(model.SettingRedirectURL); got != "https://MikroSpot.ru" {
+		t.Fatalf("global redirect = %q", got)
+	}
+	if got := st.GetSetting(model.SettingAuthFallback); got != "none" {
+		t.Fatalf("auth fallback = %q", got)
+	}
 	want := map[string]int64{
 		"voucher":     86400,
 		"voucher-3d":  3 * 86400,
@@ -157,6 +166,9 @@ func TestDefaultPlanSet(t *testing.T) {
 		}
 		if p.ThrottleBytes != 0 || p.ThrottleDownKbps != 4096 || p.ThrottleUpKbps != 4096 {
 			t.Fatalf("%s throttle limits = %+v", code, p)
+		}
+		if p.RedirectURL != "https://MikroSpot.ru" {
+			t.Fatalf("%s redirect = %q", code, p.RedirectURL)
 		}
 	}
 }
