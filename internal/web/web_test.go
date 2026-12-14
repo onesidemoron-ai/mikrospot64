@@ -539,12 +539,42 @@ func TestSetupLoginAndPlanCreation(t *testing.T) {
 		t.Fatalf("login failed: %d", resp.StatusCode)
 	}
 
-	resp, err := client.Get(ts.URL + "/plans")
+	admin, err := st.GetAdminByLogin("admin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp, err = client.Get(ts.URL + "/admins")
 	if err != nil {
 		t.Fatal(err)
 	}
 	body = read(resp)
 	csrf := regexp.MustCompile(`name="csrf" value="([^"]+)"`).FindStringSubmatch(body)
+	if len(csrf) != 2 {
+		t.Fatal("admins csrf token not found")
+	}
+	resp = post("/admins/password", url.Values{
+		"csrf": {csrf[1]}, "id": {admin.ID},
+		"password": {"AnotherSecretPass456"}, "password2": {"DifferentSecretPass456"},
+	})
+	body = read(resp)
+	if !strings.Contains(body, "Пароли не совпадают") {
+		t.Fatalf("mismatched password repeat was accepted: %s", body)
+	}
+	resp = post("/admins/password", url.Values{
+		"csrf": {csrf[1]}, "id": {admin.ID},
+		"password": {"AnotherSecretPass456"}, "password2": {"AnotherSecretPass456"},
+	})
+	body = read(resp)
+	if !strings.Contains(body, "Пароль изменён") {
+		t.Fatalf("password change failed: %s", body)
+	}
+
+	resp, err = client.Get(ts.URL + "/plans")
+	if err != nil {
+		t.Fatal(err)
+	}
+	body = read(resp)
+	csrf = regexp.MustCompile(`name="csrf" value="([^"]+)"`).FindStringSubmatch(body)
 	if len(csrf) != 2 {
 		t.Fatal("csrf token not found")
 	}

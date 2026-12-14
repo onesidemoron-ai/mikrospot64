@@ -3,7 +3,6 @@ package security
 import (
 	"strings"
 	"testing"
-	"time"
 )
 
 func testKey() []byte { return []byte("0123456789abcdef0123456789abcdef") }
@@ -73,24 +72,6 @@ func TestMACInfo(t *testing.T) {
 	}
 	if valid, _ := MACInfo("01:00:5e:00:00:01"); valid {
 		t.Fatal("multicast MAC accepted")
-	}
-}
-
-func TestTOTP(t *testing.T) {
-	secret := NewTOTPSecret()
-	now := time.Unix(1_700_000_000, 0)
-	code, err := TOTPCode(secret, now)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !VerifyTOTP(secret, code, now) {
-		t.Fatal("TOTP rejected")
-	}
-	if VerifyTOTP(secret, "000000", now.Add(3*time.Minute)) {
-		t.Fatal("TOTP accepted far outside the window")
-	}
-	if !strings.Contains(TOTPURI("HotSpot", "admin", secret), "otpauth://totp/") {
-		t.Fatal("bad TOTP URI")
 	}
 }
 

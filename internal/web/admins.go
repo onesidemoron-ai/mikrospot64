@@ -78,7 +78,7 @@ func (s *Server) adminAdminCreate(w http.ResponseWriter, r *http.Request) {
 		redirectMsg(w, r, "/admins", "", "Администратор с таким логином уже существует")
 		return
 	}
-	if _, err := s.store.CreateAdminAccount(login, security.HashSecret(password), "", role, nil); err != nil {
+	if _, err := s.store.CreateAdminAccount(login, security.HashSecret(password), role, nil); err != nil {
 		redirectMsg(w, r, "/admins", "", "Не удалось создать администратора: "+err.Error())
 		return
 	}
@@ -142,8 +142,13 @@ func (s *Server) adminAdminPassword(w http.ResponseWriter, r *http.Request) {
 	_ = r.ParseForm()
 	id := r.FormValue("id")
 	password := r.FormValue("password")
+	password2 := r.FormValue("password2")
 	if len(password) < 12 {
 		redirectMsg(w, r, "/admins", "", "Пароль должен быть не короче 12 символов")
+		return
+	}
+	if password != password2 {
+		redirectMsg(w, r, "/admins", "", "Пароли не совпадают")
 		return
 	}
 	if err := s.store.SetAdminPassword(id, security.HashSecret(password)); err != nil {

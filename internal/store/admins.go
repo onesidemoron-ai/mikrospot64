@@ -9,14 +9,13 @@ import (
 
 // AdminUser is an administrator account.
 type AdminUser struct {
-	ID            string
-	Login         string
-	PasswordHash  string
-	TOTPSecretEnc string
-	Role          string
-	Permissions   map[string]string
-	Disabled      bool
-	CreatedAt     int64
+	ID           string
+	Login        string
+	PasswordHash string
+	Role         string
+	Permissions  map[string]string
+	Disabled     bool
+	CreatedAt    int64
 }
 
 func parseAdminPermissions(raw string) map[string]string {
@@ -40,34 +39,33 @@ func encodeAdminPermissions(perms map[string]string) string {
 }
 
 // CreateAdmin inserts an administrator.
-func (s *Store) CreateAdmin(login, passwordHash, totpSecretEnc string) (AdminUser, error) {
-	return s.CreateAdminAccount(login, passwordHash, totpSecretEnc, "owner", nil)
+func (s *Store) CreateAdmin(login, passwordHash string) (AdminUser, error) {
+	return s.CreateAdminAccount(login, passwordHash, "owner", nil)
 }
 
 // CreateAdminAccount inserts an administrator with an explicit role and
 // permission overrides.
-func (s *Store) CreateAdminAccount(login, passwordHash, totpSecretEnc, role string, perms map[string]string) (AdminUser, error) {
+func (s *Store) CreateAdminAccount(login, passwordHash, role string, perms map[string]string) (AdminUser, error) {
 	if role == "" {
 		role = "operator"
 	}
 	a := AdminUser{
-		ID:            security.RandomHex(12),
-		Login:         login,
-		PasswordHash:  passwordHash,
-		TOTPSecretEnc: totpSecretEnc,
-		Role:          role,
-		Permissions:   perms,
-		CreatedAt:     Now(),
+		ID:           security.RandomHex(12),
+		Login:        login,
+		PasswordHash: passwordHash,
+		Role:         role,
+		Permissions:  perms,
+		CreatedAt:    Now(),
 	}
-	_, err := s.db.Exec(`INSERT INTO admin_users(id, login, password_hash, totp_secret_enc, role, permissions, created_at)
-		VALUES(?,?,?,?,?,?,?)`, a.ID, a.Login, a.PasswordHash, a.TOTPSecretEnc, a.Role,
+	_, err := s.db.Exec(`INSERT INTO admin_users(id, login, password_hash, role, permissions, created_at)
+		VALUES(?,?,?,?,?,?)`, a.ID, a.Login, a.PasswordHash, a.Role,
 		encodeAdminPermissions(a.Permissions), a.CreatedAt)
 	return a, err
 }
 
 // ListAdmins returns all administrator accounts.
 func (s *Store) ListAdmins() ([]AdminUser, error) {
-	rows, err := s.db.Query(`SELECT id, login, password_hash, totp_secret_enc, role, permissions, disabled, created_at
+	rows, err := s.db.Query(`SELECT id, login, password_hash, role, permissions, disabled, created_at
 		FROM admin_users ORDER BY created_at`)
 	if err != nil {
 		return nil, err
@@ -115,27 +113,21 @@ func (s *Store) CountAdminsByRole(role string) int {
 
 // GetAdminByLogin returns an administrator by login.
 func (s *Store) GetAdminByLogin(login string) (AdminUser, error) {
-	return scanAdmin(s.db.QueryRow(`SELECT id, login, password_hash, totp_secret_enc, role, permissions, disabled, created_at
+	return scanAdmin(s.db.QueryRow(`SELECT id, login, password_hash, role, permissions, disabled, created_at
 		FROM admin_users WHERE login = ?`, login))
 }
 
 // GetAdmin returns an administrator by id.
 func (s *Store) GetAdmin(id string) (AdminUser, error) {
-	return scanAdmin(s.db.QueryRow(`SELECT id, login, password_hash, totp_secret_enc, role, permissions, disabled, created_at
+	return scanAdmin(s.db.QueryRow(`SELECT id, login, password_hash, role, permissions, disabled, created_at
 		FROM admin_users WHERE id = ?`, id))
-}
-
-// SetAdminTOTP stores an encrypted TOTP secret.
-func (s *Store) SetAdminTOTP(id, enc string) error {
-	_, err := s.db.Exec(`UPDATE admin_users SET totp_secret_enc = ? WHERE id = ?`, enc, id)
-	return err
 }
 
 func scanAdmin(row scanner) (AdminUser, error) {
 	var a AdminUser
 	var disabled int
 	var perms string
-	err := row.Scan(&a.ID, &a.Login, &a.PasswordHash, &a.TOTPSecretEnc, &a.Role, &perms, &disabled, &a.CreatedAt)
+	err := row.Scan(&a.ID, &a.Login, &a.PasswordHash, &a.Role, &perms, &disabled, &a.CreatedAt)
 	a.Disabled = intBool(disabled)
 	a.Permissions = parseAdminPermissions(perms)
 	return a, err

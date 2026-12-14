@@ -3,7 +3,6 @@ package web
 import (
 	"net/http"
 	"strings"
-	"time"
 
 	"hotspot/internal/model"
 	"hotspot/internal/security"
@@ -47,7 +46,6 @@ func (s *Server) handleSetupSubmit(w http.ResponseWriter, r *http.Request) {
 	portalURL := strings.TrimRight(strings.TrimSpace(r.FormValue("portal_base_url")), "/")
 	sipNumber := strings.TrimSpace(r.FormValue("sip_number"))
 	radiusSecret := strings.TrimSpace(r.FormValue("radius_secret"))
-	enableTOTP := r.FormValue("enable_totp") != ""
 
 	fail := func(msg string) {
 		http.Redirect(w, r, "/setup?err="+urlQuery(msg), http.StatusFound)
@@ -74,21 +72,9 @@ func (s *Server) handleSetupSubmit(w http.ResponseWriter, r *http.Request) {
 		radiusSecret = s.cfg.RadiusSecret
 	}
 
-	totpSecret := ""
-	if enableTOTP {
-		totpSecret = security.NewTOTPSecret()
-	}
-
-	admin, err := s.store.CreateAdmin(login, security.HashSecret(password), "")
-	if err != nil {
+	if _, err := s.store.CreateAdmin(login, security.HashSecret(password)); err != nil {
 		fail("Не удалось создать администратора: логин уже занят")
 		return
-	}
-	if totpSecret != "" {
-		enc, err := security.Encrypt(s.cfg.MasterKey, totpSecret)
-		if err == nil {
-			_ = s.store.SetAdminTOTP(admin.ID, enc)
-		}
 	}
 
 	settings := map[string]string{
@@ -114,11 +100,6 @@ func (s *Server) handleSetupSubmit(w http.ResponseWriter, r *http.Request) {
 	data := s.baseData(r)
 	data["Title"] = "Настройка завершена"
 	data["AdminLogin"] = login
-	data["TOTPSecret"] = totpSecret
-	data["TOTPURI"] = ""
-	if totpSecret != "" {
-		data["TOTPURI"] = security.TOTPURI("MikroSpot64", login, totpSecret)
-	}
 	data["AdminBase"] = s.cfg.AdminBaseURL
 	data["RadiusSecret"] = radiusSecret
 	data["SIPNumber"] = sipNumber
@@ -153,20 +134,11 @@ func (s *Server) handleLoginSubmit(w http.ResponseWriter, r *http.Request) {
 	}
 	login := strings.TrimSpace(r.FormValue("login"))
 	password := r.FormValue("password")
-	code := strings.TrimSpace(r.FormValue("totp"))
 	admin, err := s.store.GetAdminByLogin(login)
 	if err != nil || admin.Disabled || !security.VerifySecret(admin.PasswordHash, password) {
 		s.loginFailed(ip)
 		http.Redirect(w, r, "/login?err="+urlQuery("Неверный логин или пароль"), http.StatusFound)
 		return
-	}
-	if admin.TOTPSecretEnc != "" {
-		secret, err := security.Decrypt(s.cfg.MasterKey, admin.TOTPSecretEnc)
-		if err != nil || !security.VerifyTOTP(secret, code, time.Now()) {
-			s.loginFailed(ip)
-			http.Redirect(w, r, "/login?err="+urlQuery("Неверный код двухфакторной аутентификации"), http.StatusFound)
-			return
-		}
 	}
 	sessionID, _, err := s.store.CreateAdminSession(admin.ID, 12*3600)
 	if err != nil {

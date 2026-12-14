@@ -188,5 +188,5 @@ go test ./...
 ```
 
 Covers phone normalization (RU `+7`, `8`, 10 digits, international), secrets
-(Argon2id, AES-GCM, HMAC, TOTP), RADIUS packets and PAP, SIP message/digest
+(Argon2id, AES-GCM, HMAC), RADIUS packets and PAP, SIP message/digest
 parsing, voucher/coupon flows, and template rendering.

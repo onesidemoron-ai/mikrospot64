@@ -1,5 +1,5 @@
-// Package security implements password hashing, PII encryption, signed
-// tokens and TOTP. It deliberately uses only the standard library plus
+// Package security implements password hashing, PII encryption and signed
+// tokens. It deliberately uses only the standard library plus
 // x/crypto/argon2.
 package security
 
@@ -9,19 +9,14 @@ import (
 	"crypto/hmac"
 	"crypto/md5"
 	"crypto/rand"
-	"crypto/sha1"
 	"crypto/sha256"
 	"crypto/subtle"
-	"encoding/base32"
 	"encoding/base64"
-	"encoding/binary"
 	"encoding/hex"
 	"errors"
 	"fmt"
 	"math/big"
-	"strconv"
 	"strings"
-	"time"
 
 	"golang.org/x/crypto/argon2"
 )
@@ -281,58 +276,4 @@ func SIPDigest(username, realm, password, method, uri, nonce, qop, cnonce, nc st
 		return MD5Hex(ha1 + ":" + nonce + ":" + ha2)
 	}
 	return MD5Hex(ha1 + ":" + nonce + ":" + nc + ":" + cnonce + ":" + qop + ":" + ha2)
-}
-
-// NewTOTPSecret returns a base32 secret without padding.
-func NewTOTPSecret() string {
-	b := make([]byte, 20)
-	if _, err := rand.Read(b); err != nil {
-		panic("crypto/rand failed: " + err.Error())
-	}
-	return base32.StdEncoding.WithPadding(base32.NoPadding).EncodeToString(b)
-}
-
-// TOTPCode computes a 6-digit TOTP value for a step (30 seconds).
-func TOTPCode(secret string, t time.Time) (string, error) {
-	normalized := strings.ToUpper(strings.ReplaceAll(strings.TrimSpace(secret), " ", ""))
-	key, err := base32.StdEncoding.WithPadding(base32.NoPadding).DecodeString(normalized)
-	if err != nil {
-		return "", err
-	}
-	counter := uint64(t.Unix() / 30)
-	var buf [8]byte
-	binary.BigEndian.PutUint64(buf[:], counter)
-	mac := hmac.New(sha1.New, key)
-	mac.Write(buf[:])
-	sum := mac.Sum(nil)
-	offset := sum[len(sum)-1] & 0x0f
-	value := (uint32(sum[offset])&0x7f)<<24 |
-		uint32(sum[offset+1])<<16 |
-		uint32(sum[offset+2])<<8 |
-		uint32(sum[offset+3])
-	return fmt.Sprintf("%06d", value%1_000_000), nil
-}
-
-// VerifyTOTP accepts the previous, current and next 30-second window.
-func VerifyTOTP(secret, code string, now time.Time) bool {
-	code = strings.TrimSpace(code)
-	if len(code) != 6 {
-		return false
-	}
-	if _, err := strconv.Atoi(code); err != nil {
-		return false
-	}
-	for _, offset := range []int{-1, 0, 1} {
-		expected, err := TOTPCode(secret, now.Add(time.Duration(offset)*30*time.Second))
-		if err == nil && subtle.ConstantTimeCompare([]byte(expected), []byte(code)) == 1 {
-			return true
-		}
-	}
-	return false
-}
-
-// TOTPURI builds an otpauth:// URI for authenticator apps.
-func TOTPURI(issuer, account, secret string) string {
-	return "otpauth://totp/" + issuer + ":" + account +
-		"?secret=" + secret + "&issuer=" + issuer + "&digits=6&period=30"
 }

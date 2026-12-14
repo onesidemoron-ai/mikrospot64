@@ -66,6 +66,7 @@
                 <input type="hidden" name="csrf" value="{{$.CSRF}}">
                 <input type="hidden" name="id" value="{{.ID}}">
                 <label>Новый пароль <input name="password" type="password" minlength="12" required placeholder="минимум 12 символов"></label>
+                <label>Повторите пароль <input name="password2" type="password" minlength="12" required placeholder="ещё раз"></label>
                 <button class="btn small" type="submit">Сменить пароль</button>
               </form>
             </details>

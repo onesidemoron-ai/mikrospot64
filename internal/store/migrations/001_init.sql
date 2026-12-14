@@ -13,7 +13,6 @@ CREATE TABLE IF NOT EXISTS admin_users (
     id TEXT PRIMARY KEY,
     login TEXT NOT NULL UNIQUE,
     password_hash TEXT NOT NULL,
-    totp_secret_enc TEXT NOT NULL DEFAULT '',
     role TEXT NOT NULL DEFAULT 'owner',
     disabled INTEGER NOT NULL DEFAULT 0,
     created_at INTEGER NOT NULL
