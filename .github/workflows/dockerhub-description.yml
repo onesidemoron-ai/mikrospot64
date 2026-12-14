@@ -1,0 +1,47 @@
+name: Sync Docker Hub description
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - README.md
+      - .github/workflows/dockerhub-description.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Update Docker Hub description
+        env:
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+          DOCKERHUB_REPOSITORY: onesidemoron/mikrospot64
+        run: |
+          set -euo pipefail
+          if [ -z "$DOCKERHUB_USERNAME" ] || [ -z "$DOCKERHUB_TOKEN" ]; then
+            echo "DOCKERHUB_USERNAME or DOCKERHUB_TOKEN secret is missing" >&2
+            exit 1
+          fi
+          short='MikroSpot64 — гостевой Wi-Fi для MikroTik HotSpot'
+          jq -n --arg username "$DOCKERHUB_USERNAME" --arg password "$DOCKERHUB_TOKEN" \
+            '{username:$username,password:$password}' > /tmp/login.json
+          token=$(curl -fsS -X POST https://hub.docker.com/v2/users/login/ \
+            -H 'Content-Type: application/json' \
+            --data-binary @/tmp/login.json | jq -r .token)
+          if [ -z "$token" ] || [ "$token" = "null" ]; then
+            echo "Failed to authenticate to Docker Hub" >&2
+            exit 1
+          fi
+          jq -n --arg description "$short" --rawfile full_description README.md \
+            '{description:$description, full_description:$full_description}' > /tmp/patch.json
+          curl -fsS -X PATCH "https://hub.docker.com/v2/repositories/${DOCKERHUB_REPOSITORY}/" \
+            -H "Authorization: JWT ${token}" \
+            -H 'Content-Type: application/json' \
+            --data-binary @/tmp/patch.json > /dev/null
+          echo "Docker Hub description updated"
