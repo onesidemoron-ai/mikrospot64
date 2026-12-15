@@ -115,6 +115,7 @@ func (s *Server) PublicHandler() http.Handler {
 	mux.HandleFunc("GET /portal", s.handlePortal)
 	mux.HandleFunc("GET /status", s.handleStatusPage)
 	mux.HandleFunc("GET /help", s.handlePublicHelp)
+	mux.HandleFunc("GET /consent", s.handleConsentPage)
 	mux.HandleFunc("GET /api/v1/portal/context", s.apiContext)
 	mux.HandleFunc("POST /api/v1/auth/start", s.apiAuthStart)
 	mux.HandleFunc("GET /api/v1/auth/status/{id}", s.apiAuthStatus)
@@ -221,6 +222,7 @@ func (s *Server) AdminHandler() http.Handler {
 	mux.HandleFunc("GET /reports", s.requireAdmin(s.adminReports))
 	mux.HandleFunc("GET /settings", s.requireAdmin(s.adminSettings))
 	mux.HandleFunc("POST /settings", s.requireAdmin(s.adminSettingsSave))
+	mux.HandleFunc("POST /settings/consent", s.requireAdmin(s.adminSettingsConsentSave))
 	mux.HandleFunc("POST /settings/ftp", s.requireAdmin(s.adminSettingsFTPSave))
 	mux.HandleFunc("POST /settings/reset-data", s.requireAdmin(s.adminSettingsResetData))
 	mux.HandleFunc("GET /hotspot-template", s.requireAdmin(s.adminHotspotTemplate))
@@ -893,6 +895,13 @@ func (s *Server) handlePublicHelp(w http.ResponseWriter, r *http.Request) {
 	data := s.baseData(r)
 	data["Title"] = "Помощь"
 	_ = s.render(w, "portal_help", data)
+}
+
+func (s *Server) handleConsentPage(w http.ResponseWriter, r *http.Request) {
+	data := s.baseData(r)
+	data["Title"] = "Согласие на обработку данных"
+	data["ConsentText"] = s.settingOr(model.SettingDataConsentFullText, model.DefaultDataConsentFullText)
+	_ = s.render(w, "portal_consent", data)
 }
 
 func (s *Server) handleStatusPage(w http.ResponseWriter, r *http.Request) {

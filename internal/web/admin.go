@@ -2669,6 +2669,9 @@ func (s *Server) adminSettings(w http.ResponseWriter, r *http.Request) {
 	if settings[model.SettingDataConsentText] == "" {
 		settings[model.SettingDataConsentText] = model.DefaultDataConsentText
 	}
+	if settings[model.SettingDataConsentFullText] == "" {
+		settings[model.SettingDataConsentFullText] = model.DefaultDataConsentFullText
+	}
 	trunks, _ := s.store.ListTrunks(false)
 	plans, _ := s.store.ListPlans(true)
 	tzOptions := timezoneOptions
@@ -2893,6 +2896,24 @@ func (s *Server) adminSettingsSave(w http.ResponseWriter, r *http.Request) {
 	s.cfg.Location = loc
 	s.audit(r, "settings.update", "settings")
 	redirectMsg(w, r, "/settings", "Настройки сохранены", "")
+}
+
+func (s *Server) adminSettingsConsentSave(w http.ResponseWriter, r *http.Request) {
+	if !s.checkCSRF(r) {
+		redirectMsg(w, r, "/settings", "", "CSRF-токен неверен")
+		return
+	}
+	_ = r.ParseForm()
+	text := strings.TrimSpace(r.FormValue("data_consent_full_text"))
+	if text == "" {
+		text = model.DefaultDataConsentFullText
+	}
+	if err := s.store.SetSetting(model.SettingDataConsentFullText, text); err != nil {
+		redirectMsg(w, r, "/settings", "", "Не удалось сохранить текст согласия")
+		return
+	}
+	s.audit(r, "settings.consent", "settings")
+	redirectMsg(w, r, "/settings", "Текст согласия сохранён", "")
 }
 
 func (s *Server) adminSettingsResetData(w http.ResponseWriter, r *http.Request) {

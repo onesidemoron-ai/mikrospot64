@@ -16,6 +16,7 @@ import (
 var pageNames = []string{
 	"portal",
 	"portal_help",
+	"portal_consent",
 	"portal_status",
 	"setup",
 	"setup_done",

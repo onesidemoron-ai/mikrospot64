@@ -169,6 +169,18 @@ func TestPublicPortalAndAPI(t *testing.T) {
 	if !strings.Contains(portal, "showCouponSuccess(j)") {
 		t.Fatal("coupon redemption does not switch to the coupon success view")
 	}
+	if !strings.Contains(portal, `href="/consent"`) {
+		t.Fatal("portal is missing the full consent link")
+	}
+
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest("GET", "/consent", nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("consent status = %d", rec.Code)
+	}
+	if !strings.Contains(rec.Body.String(), "СОГЛАСИЕ НА ОБРАБОТКУ") {
+		t.Fatal("consent page is missing the default legal text")
+	}
 
 	rec = httptest.NewRecorder()
 	h.ServeHTTP(rec, httptest.NewRequest("GET", "/healthz", nil))
@@ -1081,6 +1093,9 @@ func TestSMSCannotBeEnabled(t *testing.T) {
 	if !strings.Contains(body, `name="age_confirm_text"`) || !strings.Contains(body, `name="data_consent_text"`) {
 		t.Fatal("consent text fields are missing from settings")
 	}
+	if !strings.Contains(body, `name="data_consent_full_text"`) {
+		t.Fatal("full consent text field is missing from settings")
+	}
 	csrf := regexp.MustCompile(`name="csrf" value="([^"]+)"`).FindStringSubmatch(body)
 	if len(csrf) != 2 {
 		t.Fatal("csrf token not found")
@@ -1107,6 +1122,12 @@ func TestSMSCannotBeEnabled(t *testing.T) {
 		t.Fatal("SMS was saved as fallback auth method")
 	}
 
+	resp = post("/settings/consent", url.Values{
+		"csrf":                   {csrf[1]},
+		"data_consent_full_text": {"ПОЛНЫЙ ТЕКСТ СОГЛАСИЯ ДЛЯ ТЕСТА"},
+	})
+	_ = read(resp)
+
 	publicTS := httptest.NewServer(srv.PublicHandler())
 	defer publicTS.Close()
 	resp, err = client.Get(publicTS.URL + "/portal")
@@ -1119,6 +1140,17 @@ func TestSMSCannotBeEnabled(t *testing.T) {
 	}
 	if !strings.Contains(body, `id="age18"`) || !strings.Contains(body, `id="consent"`) {
 		t.Fatal("required consent checkboxes are missing on the portal")
+	}
+	if !strings.Contains(body, `href="/consent"`) {
+		t.Fatal("consent page link is missing on the portal")
+	}
+	resp, err = client.Get(publicTS.URL + "/consent")
+	if err != nil {
+		t.Fatal(err)
+	}
+	body = read(resp)
+	if !strings.Contains(body, "ПОЛНЫЙ ТЕКСТ СОГЛАСИЯ ДЛЯ ТЕСТА") {
+		t.Fatal("custom full consent text was not rendered")
 	}
 
 	resp, err = client.Get(ts.URL + "/sms")

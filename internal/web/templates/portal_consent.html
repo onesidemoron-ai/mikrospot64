@@ -1,0 +1,9 @@
+{{define "page"}}{{template "head" .}}
+{{template "public_header" .}}
+<main class="container narrow">
+  <h1>{{.Title}}</h1>
+  <section class="card legal-text">{{.ConsentText}}</section>
+  <p><a href="/portal">← Вернуться на страницу подключения</a></p>
+</main>
+{{template "foot" .}}
+{{end}}

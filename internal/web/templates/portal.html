@@ -62,6 +62,7 @@
           <input id="consent" type="checkbox" required>
           <span>{{.DataConsentText}}</span>
         </label>
+        <p class="consent-link"><a href="/consent" target="_blank" rel="noopener">Полный текст согласия на обработку данных</a></p>
         <button id="start-btn" class="btn primary btn-lg btn-block" type="button">Продолжить</button>
         <button id="manual-btn" class="btn ghost" type="button">{{if .CallEnabled}}Нет звонка{{else}}Запросить{{end}} — запросить у администратора</button>
         <p id="auth-error" class="error-text" hidden></p>

@@ -71,6 +71,19 @@
     </form>
   </section>
 
+  <section class="card">
+    <h2>Согласие на обработку данных</h2>
+    <p class="muted">Полный текст открывается на портале по ссылке «Полный текст согласия на обработку данных».</p>
+    <form method="post" action="/settings/consent" class="form">
+      <input type="hidden" name="csrf" value="{{.CSRF}}">
+      <label class="wide">Полный текст согласия
+        <textarea name="data_consent_full_text" rows="24">{{index .Settings "data_consent_full_text"}}</textarea>
+      </label>
+      <p class="muted">Шаблон. Укажите реквизиты оператора, срок хранения и проверьте текст с юристом.</p>
+      <div class="form-actions"><button class="btn primary" type="submit">Сохранить текст согласия</button></div>
+    </form>
+  </section>
+
   <section class="card" id="clickhouse">
     <h2>ClickHouse: хранение логов авторизаций</h2>
     <p class="muted">События авторизации и завершённые сессии выгружаются в ClickHouse автоматически. Срок хранения задаётся здесь, в контейнере, и применяется как TTL к таблицам ClickHouse.</p>
