@@ -1078,6 +1078,9 @@ func TestSMSCannotBeEnabled(t *testing.T) {
 	if strings.Contains(strings.ToLower(body), "sms") {
 		t.Fatal("settings page still exposes SMS")
 	}
+	if !strings.Contains(body, `name="age_confirm_text"`) || !strings.Contains(body, `name="data_consent_text"`) {
+		t.Fatal("consent text fields are missing from settings")
+	}
 	csrf := regexp.MustCompile(`name="csrf" value="([^"]+)"`).FindStringSubmatch(body)
 	if len(csrf) != 2 {
 		t.Fatal("csrf token not found")
@@ -1090,6 +1093,8 @@ func TestSMSCannotBeEnabled(t *testing.T) {
 		"radius_interim_seconds": {"10"}, "portal_base_url": {"http://portal.test"},
 		"redirect_url": {"https://MikroSpot.ru"}, "auth_primary": {"sms"},
 		"auth_fallback": {"sms"}, "sms_enabled": {"on"}, "block_random_mac": {"on"},
+		"age_confirm_text":  {"Мне есть 18 лет"},
+		"data_consent_text": {"Согласен на сбор и хранение данных"},
 	})
 	_ = read(resp)
 	if got := st.GetSetting(model.SettingSMSEnabled); got != "false" {
@@ -1102,6 +1107,20 @@ func TestSMSCannotBeEnabled(t *testing.T) {
 		t.Fatal("SMS was saved as fallback auth method")
 	}
 
+	publicTS := httptest.NewServer(srv.PublicHandler())
+	defer publicTS.Close()
+	resp, err = client.Get(publicTS.URL + "/portal")
+	if err != nil {
+		t.Fatal(err)
+	}
+	body = read(resp)
+	if !strings.Contains(body, "Мне есть 18 лет") || !strings.Contains(body, "Согласен на сбор и хранение данных") {
+		t.Fatal("custom consent texts were not rendered on the portal")
+	}
+	if !strings.Contains(body, `id="age18"`) || !strings.Contains(body, `id="consent"`) {
+		t.Fatal("required consent checkboxes are missing on the portal")
+	}
+
 	resp, err = client.Get(ts.URL + "/sms")
 	if err != nil {
 		t.Fatal(err)
@@ -1112,7 +1131,7 @@ func TestSMSCannotBeEnabled(t *testing.T) {
 	}
 
 	rec := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/start", strings.NewReader(`{"phone":"+79000000000","method":"sms","consent":true}`))
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/start", strings.NewReader(`{"phone":"+79000000000","method":"sms","age18":true,"consent":true}`))
 	srv.PublicHandler().ServeHTTP(rec, req)
 	if rec.Code == http.StatusOK {
 		t.Fatal("SMS auth start was accepted")

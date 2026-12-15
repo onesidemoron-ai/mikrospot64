@@ -37,6 +37,8 @@ func (s *Server) handlePortal(w http.ResponseWriter, r *http.Request) {
 		defaultMethod = "call"
 	}
 	data["DefaultMethod"] = defaultMethod
+	data["AgeConfirmText"] = s.settingOr(model.SettingAgeConfirmText, model.DefaultAgeConfirmText)
+	data["DataConsentText"] = s.settingOr(model.SettingDataConsentText, model.DefaultDataConsentText)
 	data["SIPNumber"] = s.sipNumber()
 	data["CallNote"] = s.callNote()
 	data["HotspotLoginURL"] = s.hotspotLoginURLFor(r)
@@ -221,6 +223,7 @@ type startRequest struct {
 	IP        string `json:"ip"`
 	LinkLogin string `json:"link_login"`
 	Consent   bool   `json:"consent"`
+	Age18     bool   `json:"age18"`
 }
 
 func (s *Server) apiAuthStart(w http.ResponseWriter, r *http.Request) {
@@ -229,8 +232,12 @@ func (s *Server) apiAuthStart(w http.ResponseWriter, r *http.Request) {
 		s.writeError(w, r, http.StatusBadRequest, "bad_request", "Некорректный запрос.")
 		return
 	}
+	if !req.Age18 {
+		s.writeError(w, r, http.StatusBadRequest, "age_required", "Подтвердите, что вам 18 лет.")
+		return
+	}
 	if !req.Consent {
-		s.writeError(w, r, http.StatusBadRequest, "consent_required", "Подтвердите согласие на обработку номера.")
+		s.writeError(w, r, http.StatusBadRequest, "consent_required", "Подтвердите согласие на сбор и хранение данных.")
 		return
 	}
 	// A direct visit to the portal has no MAC in the URL. The phone

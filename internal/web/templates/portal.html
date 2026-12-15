@@ -55,8 +55,12 @@
           <input id="phone" class="input-lg phone-input" inputmode="tel" autocomplete="tel" maxlength="18" placeholder="+7 (900) 000-00-00">
         </label>
         <label class="check">
-          <input id="consent" type="checkbox">
-          <span>Согласен на обработку номера для авторизации доступа</span>
+          <input id="age18" type="checkbox" required>
+          <span>{{.AgeConfirmText}}</span>
+        </label>
+        <label class="check">
+          <input id="consent" type="checkbox" required>
+          <span>{{.DataConsentText}}</span>
         </label>
         <button id="start-btn" class="btn primary btn-lg btn-block" type="button">Продолжить</button>
         <button id="manual-btn" class="btn ghost" type="button">{{if .CallEnabled}}Нет звонка{{else}}Запросить{{end}} — запросить у администратора</button>
@@ -589,10 +593,11 @@
 
   $('start-btn').addEventListener('click', function () {
     err('auth-error', '');
-    if (!$('consent').checked) { err('auth-error', 'Подтвердите согласие на обработку номера.'); return; }
+    if (!$('age18').checked) { err('auth-error', 'Подтвердите, что вам 18 лет.'); return; }
+    if (!$('consent').checked) { err('auth-error', 'Подтвердите согласие на сбор и хранение данных.'); return; }
     var phone = $('phone').value.trim();
     if (!phone) { err('auth-error', 'Введите номер телефона.'); return; }
-    api('/api/v1/auth/start', { phone: phone, method: state.method, consent: true, link_login: linkLogin, mac: macParam, ip: ipParam })
+    api('/api/v1/auth/start', { phone: phone, method: state.method, age18: true, consent: true, link_login: linkLogin, mac: macParam, ip: ipParam })
       .then(function (j) {
         state.id = j.request_id;
         if (j.method === 'call') {
@@ -623,11 +628,12 @@
 
   $('manual-btn').addEventListener('click', function () {
     err('auth-error', ''); err('manual-error', '');
-    if (!$('consent').checked) { err('auth-error', 'Подтвердите согласие на обработку номера.'); return; }
+    if (!$('age18').checked) { err('auth-error', 'Подтвердите, что вам 18 лет.'); return; }
+    if (!$('consent').checked) { err('auth-error', 'Подтвердите согласие на сбор и хранение данных.'); return; }
     var phone = $('phone').value.trim();
     if (!phone) { err('auth-error', 'Введите номер телефона.'); return; }
     state.method = 'manual';
-    api('/api/v1/auth/start', { phone: phone, method: 'manual', consent: true, link_login: linkLogin, mac: macParam, ip: ipParam })
+    api('/api/v1/auth/start', { phone: phone, method: 'manual', age18: true, consent: true, link_login: linkLogin, mac: macParam, ip: ipParam })
       .then(function (j) {
         state.id = j.request_id;
         state.deadline = Date.now() + (j.expires_in || 900) * 1000;

@@ -2663,6 +2663,12 @@ func timeoutWarnings(settings map[string]string) []string {
 
 func (s *Server) adminSettings(w http.ResponseWriter, r *http.Request) {
 	settings := s.store.Settings()
+	if settings[model.SettingAgeConfirmText] == "" {
+		settings[model.SettingAgeConfirmText] = model.DefaultAgeConfirmText
+	}
+	if settings[model.SettingDataConsentText] == "" {
+		settings[model.SettingDataConsentText] = model.DefaultDataConsentText
+	}
 	trunks, _ := s.store.ListTrunks(false)
 	plans, _ := s.store.ListPlans(true)
 	tzOptions := timezoneOptions
@@ -2734,6 +2740,8 @@ func (s *Server) adminSettingsSave(w http.ResponseWriter, r *http.Request) {
 		model.SettingBrandName:       strings.TrimSpace(r.FormValue("brand_name")),
 		model.SettingBrandIcon:       strings.TrimSpace(r.FormValue("brand_icon")),
 		model.SettingRedirectURL:     strings.TrimSpace(r.FormValue("redirect_url")),
+		model.SettingAgeConfirmText:  strings.TrimSpace(r.FormValue("age_confirm_text")),
+		model.SettingDataConsentText: strings.TrimSpace(r.FormValue("data_consent_text")),
 		model.SettingPortalSession: func() string {
 			days := strings.TrimSpace(r.FormValue("portal_session_days"))
 			if days == "" {
@@ -2872,6 +2880,12 @@ func (s *Server) adminSettingsSave(w http.ResponseWriter, r *http.Request) {
 	}
 	updates[model.SettingAuthPrimary] = primary
 	updates[model.SettingAuthFallback] = fallback
+	if updates[model.SettingAgeConfirmText] == "" {
+		updates[model.SettingAgeConfirmText] = model.DefaultAgeConfirmText
+	}
+	if updates[model.SettingDataConsentText] == "" {
+		updates[model.SettingDataConsentText] = model.DefaultDataConsentText
+	}
 	if err := s.store.SetSettings(updates); err != nil {
 		redirectMsg(w, r, "/settings", "", "Не удалось сохранить настройки")
 		return

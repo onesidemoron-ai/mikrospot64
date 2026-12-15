@@ -572,12 +572,24 @@ func TestSessionStatusByDeviceIP(t *testing.T) {
 
 func TestPhoneAuthAllowsDirectVisitWithoutMAC(t *testing.T) {
 	srv, _, _ := testServer(t)
-	body := `{"phone":"+79153006400","method":"call","consent":true}`
-	req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/start", strings.NewReader(body))
-	req.Header.Set("Content-Type", "application/json")
-	req.RemoteAddr = "172.16.40.50:45678"
-	rec := httptest.NewRecorder()
-	srv.PublicHandler().ServeHTTP(rec, req)
+	do := func(body string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/start", strings.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		req.RemoteAddr = "172.16.40.50:45678"
+		rec := httptest.NewRecorder()
+		srv.PublicHandler().ServeHTTP(rec, req)
+		return rec
+	}
+
+	rec := do(`{"phone":"+79153006400","method":"call","consent":true}`)
+	if !strings.Contains(rec.Body.String(), "age_required") {
+		t.Fatalf("age confirmation must be required: %d %s", rec.Code, rec.Body.String())
+	}
+	rec = do(`{"phone":"+79153006400","method":"call","age18":true}`)
+	if !strings.Contains(rec.Body.String(), "consent_required") {
+		t.Fatalf("data consent must be required: %d %s", rec.Code, rec.Body.String())
+	}
+	rec = do(`{"phone":"+79153006400","method":"call","age18":true,"consent":true}`)
 	if strings.Contains(rec.Body.String(), "mac_required") {
 		t.Fatalf("direct phone auth must not require MAC: %d %s", rec.Code, rec.Body.String())
 	}

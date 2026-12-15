@@ -765,6 +765,13 @@ func (s *Server) paidPlansEnabled() bool {
 	return s.store.GetSetting(model.SettingPaidPlans) == "true"
 }
 
+func (s *Server) settingOr(key, def string) string {
+	if v := strings.TrimSpace(s.store.GetSetting(key)); v != "" {
+		return v
+	}
+	return def
+}
+
 func (s *Server) globalRedirect() string {
 	return strings.TrimSpace(s.store.GetSetting(model.SettingRedirectURL))
 }

@@ -31,6 +31,9 @@
       <p class="muted wide">Выберите один таймаут простоя: либо в MikroTik, либо в MikroSpot64. DHCP lease должен быть больше таймаута простоя и интервала RADIUS accounting. Рекомендуется: DHCP lease 480 мин, RouterOS idle-timeout 0, RADIUS interim 10 сек. Если idle-timeout в MikroTik не 0, укажите его выше — иначе прогноз «До вылета» будет неверным.</p>
       {{if .TimeoutWarnings}}<div class="notice wide"><b>Проверьте таймауты:</b><ul class="steps">{{range .TimeoutWarnings}}<li>{{.}}</li>{{end}}</ul></div>{{end}}
       <label class="wide">Публичный URL портала <input name="portal_base_url" value="{{index .Settings "portal_base_url"}}"></label>
+      <label class="wide">Текст согласия «18+» <input name="age_confirm_text" value="{{index .Settings "age_confirm_text"}}"></label>
+      <label class="wide">Текст согласия на сбор и хранение данных <textarea name="data_consent_text" rows="3">{{index .Settings "data_consent_text"}}</textarea></label>
+      <p class="muted wide">Оба текста показываются на портале как обязательные чекбоксы. Без них гость не сможет авторизоваться по номеру телефона.</p>
       <label>Wi-Fi сеть для памятки <input name="wifi_ssid" value="{{index .Settings "wifi_ssid"}}" placeholder="Hotel WiFi"></label>
       <label>Пароль Wi-Fi для памятки <input name="wifi_password" value="{{index .Settings "wifi_password"}}" placeholder="необязательно"></label>
       <p class="muted wide">Эти данные попадают в QR-код и инструкцию на печатной карточке ваучера.</p>

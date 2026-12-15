@@ -369,6 +369,19 @@ html[data-theme="light"] { color-scheme: light; }
 .coupon-success .kv {
   margin: 14px 0;
 }
+#panel-phone .check {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 10px 0;
+  font-size: 14px;
+  line-height: 1.4;
+}
+#panel-phone .check input {
+  flex: 0 0 auto;
+  width: auto;
+  margin-top: 2px;
+}
 body.coupon-view .topbar nav,
 body.coupon-view .topbar .lang-switch,
 body.coupon-view .topbar .theme-toggle,
