@@ -31,18 +31,10 @@ func (s *Server) handlePortal(w http.ResponseWriter, r *http.Request) {
 	data["AuthPrimary"] = s.authPrimary()
 	data["AuthFallback"] = s.authFallback()
 	data["CallEnabled"] = s.authPrimary() == model.MethodCall || s.authFallback() == model.MethodCall
-	data["SMSEnabled"] = s.smsEnabled() && (s.authPrimary() == model.MethodSMS || s.authFallback() == model.MethodSMS)
-	data["PhoneAuthEnabled"] = data["CallEnabled"].(bool) || data["SMSEnabled"].(bool)
+	data["PhoneAuthEnabled"] = data["CallEnabled"].(bool)
 	defaultMethod := "voucher"
-	switch {
-	case s.authPrimary() == model.MethodCall && data["CallEnabled"].(bool):
+	if data["CallEnabled"].(bool) {
 		defaultMethod = "call"
-	case s.authPrimary() == model.MethodSMS && data["SMSEnabled"].(bool):
-		defaultMethod = "sms"
-	case data["CallEnabled"].(bool):
-		defaultMethod = "call"
-	case data["SMSEnabled"].(bool):
-		defaultMethod = "sms"
 	}
 	data["DefaultMethod"] = defaultMethod
 	data["SIPNumber"] = s.sipNumber()
@@ -249,16 +241,8 @@ func (s *Server) apiAuthStart(w http.ResponseWriter, r *http.Request) {
 	}
 	method := strings.TrimSpace(strings.ToLower(req.Method))
 	callEnabled := s.authPrimary() == model.MethodCall || s.authFallback() == model.MethodCall
-	smsEnabled := s.smsEnabled() && (s.authPrimary() == model.MethodSMS || s.authFallback() == model.MethodSMS)
-	if method == "" {
-		switch s.authPrimary() {
-		case model.MethodCall, model.MethodSMS:
-			method = s.authPrimary()
-		default:
-			if s.authFallback() == model.MethodSMS || s.authFallback() == model.MethodCall {
-				method = s.authFallback()
-			}
-		}
+	if method == "" && callEnabled {
+		method = model.MethodCall
 	}
 	switch method {
 	case model.MethodCall:
@@ -266,13 +250,8 @@ func (s *Server) apiAuthStart(w http.ResponseWriter, r *http.Request) {
 			s.writeError(w, r, http.StatusForbidden, "auth_disabled", "Авторизация звонком отключена")
 			return
 		}
-	case model.MethodSMS:
-		if !smsEnabled {
-			s.writeError(w, r, http.StatusForbidden, "auth_disabled", "Авторизация по SMS отключена")
-			return
-		}
 	case model.MethodManual:
-		if !callEnabled && !smsEnabled {
+		if !callEnabled {
 			s.writeError(w, r, http.StatusForbidden, "auth_disabled", "Авторизация по телефону отключена")
 			return
 		}
@@ -320,24 +299,6 @@ func (s *Server) apiAuthStart(w http.ResponseWriter, r *http.Request) {
 			"expires_in":      expires,
 			"fallback_method": s.authFallback(),
 		})
-	case model.MethodSMS, "":
-		reqSMS, err := s.auth.StartSMS(req.Phone, ip, mac, req.LinkLogin)
-		if err != nil {
-			s.writeAuthError(w, r, err)
-			return
-		}
-		s.inc("auth_start_sms_total")
-		expires := reqSMS.ExpiresAt - store.Now()
-		if expires < 0 {
-			expires = 0
-		}
-		s.writeJSON(w, http.StatusOK, map[string]any{
-			"request_id":   reqSMS.ID,
-			"method":       model.MethodSMS,
-			"expires_in":   expires,
-			"resend_after": int64(s.cfg.OTPResend.Seconds()),
-			"sms_sent":     s.sms != nil && s.sms.HasGateway(),
-		})
 	case model.MethodManual:
 		reqManual, err := s.auth.StartManual(req.Phone, ip, mac, req.LinkLogin)
 		if err != nil {
@@ -370,11 +331,6 @@ func (s *Server) writeAuthError(w http.ResponseWriter, r *http.Request, err erro
 			"Слишком много попыток. Подождите немного или обратитесь к администратору.")
 	case errors.Is(err, auth.ErrNoTrunk):
 		s.writeError(w, r, http.StatusServiceUnavailable, "call_unavailable", "Авторизация звонком не настроена.")
-	case errors.Is(err, auth.ErrSMSUnavailable):
-		s.writeError(w, r, http.StatusServiceUnavailable, "sms_unavailable",
-			"Не удалось отправить SMS. Обратитесь к администратору для получения кода.")
-	case errors.Is(err, auth.ErrInvalidCode):
-		s.writeError(w, r, http.StatusBadRequest, "otp_invalid", "Неверный код.")
 	case errors.Is(err, auth.ErrExpired):
 		s.writeError(w, r, http.StatusGone, "call_expired", "Срок действия запроса истёк.")
 	case errors.Is(err, auth.ErrTooManyTries):
@@ -405,46 +361,6 @@ func (s *Server) writeAuthError(w http.ResponseWriter, r *http.Request, err erro
 		s.log.Error("public api", "err", err, "path", r.URL.Path, "request_id", requestID(r))
 		s.writeError(w, r, http.StatusInternalServerError, "internal_error", "Внутренняя ошибка. Попробуйте позже.")
 	}
-}
-
-type verifyRequest struct {
-	RequestID string `json:"request_id"`
-	Code      string `json:"code"`
-	MAC       string `json:"mac"`
-}
-
-func (s *Server) apiAuthVerify(w http.ResponseWriter, r *http.Request) {
-	var req verifyRequest
-	if err := decodeJSON(r, &req); err != nil {
-		s.writeError(w, r, http.StatusBadRequest, "bad_request", "Некорректный запрос.")
-		return
-	}
-	if strings.TrimSpace(req.RequestID) == "" || strings.TrimSpace(req.Code) == "" {
-		s.writeError(w, r, http.StatusBadRequest, "bad_request", "Укажите ID запроса и код.")
-		return
-	}
-	grant, err := s.auth.VerifySMS(req.RequestID, req.Code, s.macHash(req.MAC))
-	if err != nil {
-		s.writeAuthError(w, r, err)
-		return
-	}
-	s.rememberGrantUA(r, grant)
-	cred, err := s.auth.CredentialsForGrant(grant)
-	if err != nil {
-		s.writeError(w, r, http.StatusInternalServerError, "internal_error", "Не удалось выдать доступ. Попробуйте позже.")
-		return
-	}
-	sessionToken := s.setGrantCookie(w, grant.ID, grant.ExpiresAt)
-	s.setPortalIdentity(w, r, grant.UserID)
-	s.inc("auth_verify_sms_total")
-	resp := map[string]any{"status": "verified", "session_token": sessionToken}
-	if s.adDueForGrant(grant) {
-		resp["ad_due"] = true
-	} else {
-		resp["grant"] = cred
-	}
-	resp["redirect_url"] = s.redirectForUser(grant.UserID)
-	s.writeJSON(w, http.StatusOK, resp)
 }
 
 func (s *Server) adDueForGrant(g model.Grant) bool {
@@ -514,33 +430,6 @@ func (s *Server) apiAuthStatus(w http.ResponseWriter, r *http.Request) {
 		resp["grant"] = status.Grant
 	}
 	s.writeJSON(w, http.StatusOK, resp)
-}
-
-type resendRequest struct {
-	RequestID string `json:"request_id"`
-}
-
-func (s *Server) apiAuthResend(w http.ResponseWriter, r *http.Request) {
-	var req resendRequest
-	if err := decodeJSON(r, &req); err != nil {
-		s.writeError(w, r, http.StatusBadRequest, "bad_request", "Некорректный запрос.")
-		return
-	}
-	updated, err := s.auth.ResendSMS(req.RequestID)
-	if err != nil {
-		s.writeAuthError(w, r, err)
-		return
-	}
-	expires := updated.ExpiresAt - store.Now()
-	if expires < 0 {
-		expires = 0
-	}
-	s.writeJSON(w, http.StatusOK, map[string]any{
-		"status":       "pending",
-		"expires_in":   expires,
-		"resend_after": int64(s.cfg.OTPResend.Seconds()),
-		"sms_sent":     s.sms != nil && s.sms.HasGateway(),
-	})
 }
 
 type voucherRequest struct {

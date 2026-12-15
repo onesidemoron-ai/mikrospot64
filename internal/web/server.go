@@ -24,7 +24,6 @@ import (
 	"hotspot/internal/model"
 	"hotspot/internal/security"
 	"hotspot/internal/sipa"
-	"hotspot/internal/sms"
 	"hotspot/internal/store"
 )
 
@@ -58,7 +57,6 @@ type Server struct {
 	store   *store.Store
 	cfg     *config.Config
 	auth    *auth.Service
-	sms     *sms.Service
 	log     *slog.Logger
 	metrics *metrics.Registry
 	radius  Disconnector
@@ -74,12 +72,11 @@ type Server struct {
 
 // New builds the web server. Templates are parsed eagerly so a broken asset
 // fails at startup instead of at request time.
-func New(st *store.Store, cfg *config.Config, authSvc *auth.Service, smsSvc *sms.Service, log *slog.Logger) (*Server, error) {
+func New(st *store.Store, cfg *config.Config, authSvc *auth.Service, log *slog.Logger) (*Server, error) {
 	s := &Server{
 		store:      st,
 		cfg:        cfg,
 		auth:       authSvc,
-		sms:        smsSvc,
 		log:        log,
 		portalKey:  []byte(security.HMAC(cfg.MasterKey, "portal-cookie-v1")),
 		loginTries: map[string][]int64{},
@@ -120,9 +117,7 @@ func (s *Server) PublicHandler() http.Handler {
 	mux.HandleFunc("GET /help", s.handlePublicHelp)
 	mux.HandleFunc("GET /api/v1/portal/context", s.apiContext)
 	mux.HandleFunc("POST /api/v1/auth/start", s.apiAuthStart)
-	mux.HandleFunc("POST /api/v1/auth/verify", s.apiAuthVerify)
 	mux.HandleFunc("GET /api/v1/auth/status/{id}", s.apiAuthStatus)
-	mux.HandleFunc("POST /api/v1/auth/resend", s.apiAuthResend)
 	mux.HandleFunc("POST /api/v1/auth/voucher", s.apiAuthVoucher)
 	mux.HandleFunc("POST /api/v1/coupon/redeem", s.apiCouponRedeem)
 	mux.HandleFunc("POST /api/v1/coupon/redeem-phone", s.apiCouponRedeemPhone)
@@ -142,7 +137,6 @@ func (s *Server) PublicHandler() http.Handler {
 	mux.HandleFunc("GET /api/v1/ads/slot/{code}", s.apiAds)
 	mux.HandleFunc("GET /api/v1/ads/click/{id}", s.apiAdClick)
 	mux.HandleFunc("GET /locales/{lang}", s.handleLocale)
-	mux.HandleFunc("POST /webhooks/sms/{gateway}", s.handleSMSWebhook)
 	mux.HandleFunc("GET /healthz", s.handleHealth)
 	mux.HandleFunc("GET /readyz", s.handleReady)
 	mux.Handle("GET /static/", http.StripPrefix("/static/", s.staticHandler()))
@@ -161,7 +155,6 @@ func (s *Server) AdminHandler() http.Handler {
 	mux.HandleFunc("POST /admin/login", s.handleLoginSubmit)
 	mux.Handle("GET /static/", http.StripPrefix("/static/", s.staticHandler()))
 
-	mux.HandleFunc("GET /", s.requireAdmin(s.adminDashboard))
 	mux.HandleFunc("GET /{$}", s.requireAdmin(s.adminDashboard))
 	mux.HandleFunc("GET /plans", s.requireAdmin(s.adminPlans))
 	mux.HandleFunc("POST /plans/create", s.requireAdmin(s.adminPlanCreate))
@@ -174,11 +167,6 @@ func (s *Server) AdminHandler() http.Handler {
 	mux.HandleFunc("GET /coupons", s.requireAdmin(s.adminCoupons))
 	mux.HandleFunc("POST /coupons/create", s.requireAdmin(s.adminCouponCreate))
 	mux.HandleFunc("POST /coupons/revoke", s.requireAdmin(s.adminCouponRevoke))
-	mux.HandleFunc("GET /sms", s.requireAdmin(s.requireSMS(s.adminSMS)))
-	mux.HandleFunc("POST /sms/create", s.requireAdmin(s.requireSMS(s.adminSMSCreate)))
-	mux.HandleFunc("POST /sms/update", s.requireAdmin(s.requireSMS(s.adminSMSUpdate)))
-	mux.HandleFunc("POST /sms/delete", s.requireAdmin(s.requireSMS(s.adminSMSDelete)))
-	mux.HandleFunc("POST /sms/test", s.requireAdmin(s.requireSMS(s.adminSMSTest)))
 	mux.HandleFunc("GET /codes", s.requireAdmin(s.adminCodes))
 	mux.HandleFunc("GET /ads", s.requireAdmin(s.adminAds))
 	mux.HandleFunc("POST /ads/create", s.requireAdmin(s.adminAdCreate))
@@ -254,7 +242,6 @@ func (s *Server) AdminHandler() http.Handler {
 	mux.HandleFunc("POST /api/backup", s.requireAdminAPI(s.apiAdminBackup))
 	mux.HandleFunc("GET /api/backup/download", s.requireAdminAPI(s.apiAdminBackupDownload))
 	mux.HandleFunc("GET /api/help/{kind}", s.requireAdminAPI(s.apiAdminHelp))
-	mux.HandleFunc("POST /api/sms-gateways/{id}/test", s.requireAdminAPI(s.requireSMS(s.apiAdminSMSTest)))
 	mux.HandleFunc("POST /api/sip-trunks/{id}/test", s.requireAdminAPI(s.apiAdminSIPTest))
 	mux.HandleFunc("GET /api/plans", s.requireAdminAPI(s.apiAdminPlans))
 	return s.middleware(mux)
@@ -640,16 +627,6 @@ func (s *Server) requireAdmin(next http.HandlerFunc) http.HandlerFunc {
 	}
 }
 
-func (s *Server) requireSMS(next http.HandlerFunc) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		if !s.smsEnabled() {
-			http.NotFound(w, r)
-			return
-		}
-		next(w, r)
-	}
-}
-
 func (s *Server) requireAdminAPI(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		admin, sess, ok := s.currentAdmin(r)
@@ -744,7 +721,6 @@ func (s *Server) baseData(r *http.Request) map[string]any {
 		"Now":        store.Now(),
 		"AdminBase":  s.cfg.AdminBaseURL,
 		"PortalBase": s.cfg.PortalBaseURL,
-		"SMSEnabled": s.smsEnabled(),
 	}
 	public := r.URL.Path == "/" || strings.HasPrefix(r.URL.Path, "/portal") ||
 		strings.HasPrefix(r.URL.Path, "/status") || strings.HasPrefix(r.URL.Path, "/help")
@@ -754,10 +730,6 @@ func (s *Server) baseData(r *http.Request) map[string]any {
 	raw, _ := json.Marshal(s.localeMessages(lang))
 	data["I18NJSON"] = template.JS(raw)
 	return data
-}
-
-func (s *Server) smsEnabled() bool {
-	return s.store.GetSetting(model.SettingSMSEnabled) == "true"
 }
 
 func (s *Server) currency() string {
@@ -772,10 +744,7 @@ func (s *Server) authPrimary() string {
 	if setting := s.store.GetSetting(model.SettingAuthPrimary); setting != "" {
 		v = setting
 	}
-	if v == model.MethodSMS && !s.smsEnabled() {
-		if f := s.authFallback(); f != model.MethodSMS {
-			return f
-		}
+	if v == model.MethodSMS {
 		return "none"
 	}
 	return v
@@ -786,7 +755,7 @@ func (s *Server) authFallback() string {
 	if setting := s.store.GetSetting(model.SettingAuthFallback); setting != "" {
 		v = setting
 	}
-	if v == model.MethodSMS && !s.smsEnabled() {
+	if v == model.MethodSMS {
 		return "none"
 	}
 	return v
@@ -911,35 +880,6 @@ func (s *Server) handleReady(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.writeJSON(w, http.StatusOK, map[string]any{"status": "ready"})
-}
-
-func (s *Server) handleSMSWebhook(w http.ResponseWriter, r *http.Request) {
-	code := r.PathValue("gateway")
-	body := make([]byte, 0)
-	buf := make([]byte, 32*1024)
-	for {
-		n, err := r.Body.Read(buf)
-		if n > 0 {
-			body = append(body, buf[:n]...)
-		}
-		if err != nil {
-			break
-		}
-		if len(body) > 1<<20 {
-			s.writeError(w, r, http.StatusRequestEntityTooLarge, "too_large", "Слишком большой запрос.")
-			return
-		}
-	}
-	signature := r.Header.Get("X-Signature")
-	if signature == "" {
-		signature = strings.TrimPrefix(r.Header.Get("X-Hub-Signature-256"), "sha256=")
-	}
-	if err := s.sms.HandleWebhook(code, body, signature); err != nil {
-		s.log.Warn("sms webhook", "gateway", code, "err", err)
-		s.writeError(w, r, http.StatusBadRequest, "webhook_failed", err.Error())
-		return
-	}
-	s.writeJSON(w, http.StatusOK, map[string]any{"status": "ok"})
 }
 
 func (s *Server) handlePublicHelp(w http.ResponseWriter, r *http.Request) {

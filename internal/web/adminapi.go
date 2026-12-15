@@ -50,10 +50,6 @@ func (s *Server) apiAdminReport(w http.ResponseWriter, r *http.Request) {
 		top, _ := s.store.TrafficByUser(weekAgo, 20)
 		dst, _ := s.store.TopDestinations(store.Now()-7*86400, 20)
 		s.writeJSON(w, http.StatusOK, map[string]any{"users": top, "destinations": dst})
-	case "sms":
-		summary := s.store.SMSSummary(startOfToday(loc))
-		messages, _ := s.store.ListSMSMessages(50)
-		s.writeJSON(w, http.StatusOK, map[string]any{"today": summary, "messages": messages})
 	case "conversion":
 		funnel := s.store.AuthCounters(startOfToday(loc))
 		s.writeJSON(w, http.StatusOK, funnel)
@@ -79,27 +75,6 @@ func (s *Server) apiAdminBackupDownload(w http.ResponseWriter, r *http.Request) 
 func (s *Server) apiAdminHelp(w http.ResponseWriter, r *http.Request) {
 	kind := r.PathValue("kind")
 	switch kind {
-	case "sms":
-		s.writeJSON(w, http.StatusOK, map[string]any{
-			"title": "SMS-шлюзы",
-			"providers": []string{
-				"SMS.RU — api_type=smsru, base_url=https://sms.ru/sms/send, нужен api_id",
-				"SMSC.ru — generic HTTP, обычно JSON или form-urlencoded",
-				"Тинькофф/Т-Business SMS — generic HTTP с Bearer-токеном",
-				"Megafon / MTS / Beeline Business — generic HTTP по договору",
-				"Twilio — generic HTTP, Basic Auth, JSON",
-				"Vonage (Nexmo) — generic HTTP, JSON",
-				"MessageBird — generic HTTP, Bearer",
-			},
-			"steps": []string{
-				"Выберите провайдера и получите API-ключ и подпись отправителя.",
-				"Создайте шлюз: api_type=generic или smsru, укажите base_url и способ авторизации.",
-				"Шаблон тела: {\"to\":\"{{phone_e164}}\",\"message\":\"{{text}}\",\"from\":\"{{sender}}\"}.",
-				"Путь к ID сообщения: например data.id; путь статуса: status.",
-				"Укажите webhook /webhooks/sms/<code> и секрет подписи HMAC-SHA256.",
-				"Отправьте тестовое SMS из админки.",
-			},
-		})
 	case "db":
 		s.writeJSON(w, http.StatusOK, map[string]any{
 			"title": "Размер базы данных",
@@ -116,7 +91,7 @@ func (s *Server) apiAdminHelp(w http.ResponseWriter, r *http.Request) {
 		s.writeJSON(w, http.StatusOK, map[string]any{
 			"title": "Соблюдение законодательства РФ",
 			"steps": []string{
-				"Идентифицируйте гостя до выхода в интернет: звонок, СМС, купон/ваучер или логин.",
+				"Идентифицируйте гостя до выхода в интернет: звонок, купон/ваучер или логин.",
 				"Храните журналы сессий и трафика на своём сервере, задайте срок хранения.",
 				"Разграничьте доступ администраторов: роли, CIDR и журнал действий.",
 				"Разместите политику обработки данных и текст согласия на своей странице входа.",
@@ -149,21 +124,6 @@ func (s *Server) apiAdminHelp(w http.ResponseWriter, r *http.Request) {
 	default:
 		s.writeError(w, r, http.StatusNotFound, "not_found", "Неизвестный раздел справки.")
 	}
-}
-
-func (s *Server) apiAdminSMSTest(w http.ResponseWriter, r *http.Request) {
-	var req struct {
-		Phone string `json:"phone"`
-	}
-	_ = decodeJSON(r, &req)
-	if req.Phone == "" {
-		req.Phone = r.FormValue("phone")
-	}
-	if err := s.sendTestSMS(r, r.PathValue("id"), req.Phone); err != nil {
-		s.writeError(w, r, http.StatusBadGateway, "sms_test_failed", err.Error())
-		return
-	}
-	s.writeJSON(w, http.StatusOK, map[string]any{"status": "ok"})
 }
 
 func (s *Server) apiAdminSIPTest(w http.ResponseWriter, r *http.Request) {

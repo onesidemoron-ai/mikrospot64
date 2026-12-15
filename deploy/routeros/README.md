@@ -52,7 +52,7 @@ built for ARMv7; ARMv5/ARMv6-only boards are not supported by this binary.
    Enter the same RADIUS secret used in `/radius`.
 6. Create the SIP trunk in **SIP**, press **Тест REGISTER**, and call the DID
    from the number entered on the portal.
-7. Create tariffs, vouchers and optionally an SMS gateway.
+7. Create tariffs and vouchers.
 
 Portal: `http://<lanIP>:8080/portal`  
 Admin: `http://<lanIP>:8081/`
@@ -62,7 +62,7 @@ Admin: `http://<lanIP>:8081/`
 - veth `veth-hs` + bridge `br-hs`, container `172.30.0.2`, gateway `172.30.0.1`.
 - NAT for container outbound traffic.
 - Environment (`/container/envs`): data dir, public URLs, RADIUS secret, SIP
-  external IP, auth priority, SMS defaults.
+  external IP, auth priority.
 - `/data` mount at `<disk>/volumes/hotspot`.
 - Container import from `file=...`, `user=0:0`, `start-on-boot=yes`.
 - dstnat for portal/webhook `8080`, admin `8081`, SIP `5060/udp+tcp`.
@@ -198,7 +198,7 @@ mount src=/usb1/hotspot-data      # auth.db, master.key, backups
 
 Otherwise repull deletes the database and the setup wizard appears again.
 
-## Testing without an SMS gateway or SIP number
+## Testing without a SIP number
 
 Two flows work with no external channels:
 
@@ -206,7 +206,7 @@ Two flows work with no external channels:
    choose **Ваучер**, enter the login/password, and check that HotSpot accepts
    the generated credentials (`/ip hotspot active print`).
 2. **Manual approval**: open the portal, enter a phone number, and press
-   **«Нет звонка/SMS — запросить у администратора»**. The request appears in
+   **«Нет звонка — запросить у администратора»**. The request appears in
    **Ожидают**. Choose a plan and press **Разрешить**. The portal polls the
    request, receives credentials and submits the HotSpot form automatically.
 

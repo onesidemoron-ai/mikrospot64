@@ -67,7 +67,6 @@
   <nav class="adminnav secondary">
     {{if allow .Perms "netflow"}}<a href="/netflow" class="{{if eq .Page "netflow"}}active{{end}}">NetFlow</a>{{end}}
     {{if allow .Perms "clickhouse"}}<a href="/clickhouse" class="{{if eq .Page "clickhouse"}}active{{end}}">ClickHouse</a>{{end}}
-    {{if and .SMSEnabled (allow .Perms "sms")}}<a href="/sms" class="{{if eq .Page "sms"}}active{{end}}">SMS</a>{{end}}
     {{if allow .Perms "logs"}}<a href="/codes" class="{{if eq .Page "codes"}}active{{end}}">События</a>{{end}}
     {{if allow .Perms "ads"}}<a href="/ads" class="{{if eq .Page "ads"}}active{{end}}">Реклама</a>{{end}}
     {{if allow .Perms "sip"}}<a href="/sip" class="{{if eq .Page "sip"}}active{{end}}">SIP</a>{{end}}

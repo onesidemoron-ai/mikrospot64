@@ -23,7 +23,6 @@ var adminSections = []adminSection{
 	{"coupons", "Купоны"},
 	{"orders", "Заказы"},
 	{"ads", "Реклама"},
-	{"sms", "SMS"},
 	{"sip", "SIP"},
 	{"logs", "Логи"},
 	{"reports", "Отчёты"},
@@ -71,7 +70,6 @@ func roleDefaultPermissions(role string) map[string]string {
 		perms["admins"] = ""
 		perms["settings"] = ""
 		perms["tls"] = ""
-		perms["sms"] = ""
 		perms["sip"] = ""
 		return perms
 	}
@@ -120,8 +118,6 @@ func adminSectionForPath(path string) string {
 		return "help"
 	case strings.HasPrefix(path, "/api/backup"):
 		return "settings"
-	case strings.HasPrefix(path, "/api/sms-gateways"), strings.HasPrefix(path, "/sms"):
-		return "sms"
 	case strings.HasPrefix(path, "/api/sip-trunks"), strings.HasPrefix(path, "/sip"):
 		return "sip"
 	case strings.HasPrefix(path, "/users"):

@@ -12,7 +12,6 @@
     <div class="stat"><span class="stat-val">{{.Stats.Vouchers}}</span><span class="stat-label">Ваучеры</span></div>
     <div class="stat"><span class="stat-val">{{.Stats.Coupons}}</span><span class="stat-label">Купоны</span></div>
     <div class="stat"><span class="stat-val">{{.Stats.TrafficToday | bytes}}</span><span class="stat-label">Трафик за сегодня</span></div>
-    {{if .SMSEnabled}}<div class="stat"><span class="stat-val">{{.Stats.SMSToday}}</span><span class="stat-label">SMS за сегодня</span></div>{{end}}
     <div class="stat"><span class="stat-val">{{.PendingCount}}</span><span class="stat-label"><a href="/pending">Ожидают авторизации</a></span></div>
   </div>
 
@@ -89,16 +88,8 @@
       <div class="kv">
         <div><span>Звонки начаты</span><b>{{.Funnel.CallStarted}}</b></div>
         <div><span>Звонки подтверждены</span><b>{{.Funnel.CallVerified}}</b></div>
-        {{if .SMSEnabled}}<div><span>SMS отправлены</span><b>{{.Funnel.SMSStarted}}</b></div>
-        <div><span>SMS подтверждены</span><b>{{.Funnel.SMSVerified}}</b></div>{{end}}
         <div><span>Выдано доступов</span><b>{{.Funnel.Grants}}</b></div>
       </div>
-      {{if .SMSEnabled}}<h2>SMS за сегодня</h2>
-      <div class="kv">
-        <div><span>Всего</span><b>{{.SMSToday.Total}}</b></div>
-        <div><span>Доставлено</span><b>{{.SMSToday.Delivered}}</b></div>
-        <div><span>Ошибки</span><b>{{.SMSToday.Failed}}</b></div>
-      </div>{{end}}
     </section>
 
     <section class="card">

@@ -5,7 +5,6 @@
   <h1>Справка</h1>
   <div class="tabs">
     <a class="tab {{if eq .Kind "law"}}active{{end}}" href="/help?kind=law">Законы РФ</a>
-    {{if .SMSEnabled}}<a class="tab {{if eq .Kind "sms"}}active{{end}}" href="/help?kind=sms">SMS-провайдеры</a>{{end}}
     <a class="tab {{if eq .Kind "sip"}}active{{end}}" href="/help?kind=sip">SIP-транк</a>
     <a class="tab {{if eq .Kind "mikrotik"}}active{{end}}" href="/help?kind=mikrotik">MikroTik</a>
     <a class="tab {{if eq .Kind "netflow"}}active{{end}}" href="/help?kind=netflow">NetFlow и логи</a>
@@ -69,35 +68,6 @@
       <li>Проверьте журнал сессий: телефон, MAC, IP, время и причина завершения.</li>
     </ol>
     <p class="muted">Материал не является юридической консультацией. Конкретный порядок зависит от вашего статуса и региона — согласуйте с юристом.</p>
-  </section>
-  {{else if and .SMSEnabled (eq .Kind "sms")}}
-  <section class="card">
-    <h2>Как устроена отправка SMS</h2>
-    <p>Сервис поддерживает встроенный адаптер SMS.RU и универсальный HTTP-адаптер. Провайдеры в разных странах отличаются лишь URL, авторизацией и форматом тела запроса.</p>
-    <ol class="steps">
-      <li>Получите у провайдера API-ключ и зарегистрируйте подпись отправителя.</li>
-      <li>Создайте шлюз: тип <code>generic</code> или <code>smsru</code>, базовый URL, авторизация.</li>
-      <li>Задайте шаблон тела с переменными <code>{{"{{phone_e164}}"}}</code>, <code>{{"{{text}}"}}</code>, <code>{{"{{sender}}"}}</code>.</li>
-      <li>Укажите путь к ID сообщения и статусу в JSON-ответе (например, <code>data.id</code>, <code>status</code>).</li>
-      <li>Включите шлюз и отправьте тестовое SMS из формы.</li>
-    </ol>
-    <h2>Примеры провайдеров</h2>
-    <table class="table compact">
-      <thead><tr><th>Провайдер</th><th>Страна</th><th>API</th><th>Авторизация</th></tr></thead>
-      <tbody>
-        <tr><td>SMS.RU</td><td>Россия</td><td>api_type=smsru</td><td>api_id в query/JSON</td></tr>
-        <tr><td>SMSC.ru</td><td>Россия</td><td>generic HTTP</td><td>login/password или API-ключ</td></tr>
-        <tr><td>Т-Business SMS</td><td>Россия</td><td>generic HTTP</td><td>Bearer</td></tr>
-        <tr><td>MTS / MegaFon / Beeline Business</td><td>Россия</td><td>generic HTTP по договору</td><td>Bearer / Basic</td></tr>
-        <tr><td>Twilio</td><td>Международный</td><td>generic HTTP JSON</td><td>Basic (Account SID / Token)</td></tr>
-        <tr><td>Vonage (Nexmo)</td><td>Международный</td><td>generic HTTP JSON</td><td>API key/secret</td></tr>
-        <tr><td>MessageBird</td><td>Международный</td><td>generic HTTP JSON</td><td>Bearer</td></tr>
-        <tr><td>Textbelt / локальные шлюзы</td><td>Любая</td><td>generic HTTP</td><td>по документации</td></tr>
-      </tbody>
-    </table>
-    <p class="muted">Точные поля запроса уточняйте в документации провайдера: сервис не привязан к конкретной стране.</p>
-    <h2>Статусы доставки</h2>
-    <p>Настройте webhook <code>/webhooks/sms/&lt;код шлюза&gt;</code>. Если задан секрет, подпись HMAC-SHA256 передаётся в <code>X-Signature</code> или <code>X-Hub-Signature-256</code>.</p>
   </section>
   {{else if eq .Kind "sip"}}
   <section class="card">

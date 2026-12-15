@@ -46,29 +46,24 @@
       <label>Основной способ
         <select name="auth_primary">
           <option value="call" {{if eq (index .Settings "auth_primary") "call"}}selected{{end}}>звонок</option>
-          {{if .SMSEnabled}}<option value="sms" {{if eq (index .Settings "auth_primary") "sms"}}selected{{end}}>SMS</option>{{end}}
           <option value="none" {{if eq (index .Settings "auth_primary") "none"}}selected{{end}}>выключено</option>
         </select>
       </label>
       <label>Резервный способ
         <select name="auth_fallback">
-          {{if .SMSEnabled}}<option value="sms" {{if eq (index .Settings "auth_fallback") "sms"}}selected{{end}}>SMS</option>{{end}}
           <option value="call" {{if eq (index .Settings "auth_fallback") "call"}}selected{{end}}>звонок</option>
           <option value="none" {{if eq (index .Settings "auth_fallback") "none"}}selected{{end}}>выключено</option>
         </select>
       </label>
-      <label class="check wide"><input type="checkbox" name="sms_enabled" {{if .SMSEnabled}}checked{{end}}> <span>Включить SMS-шлюз</span></label>
-      {{if .SMSEnabled}}<p class="muted wide">Пока SMS-шлюз выключен, способ авторизации по SMS скрыт на портале и в админке.</p>{{end}}
-      <label class="wide">{{if .SMSEnabled}}Тариф по умолчанию для SMS и звонка{{else}}Тариф по умолчанию для звонка{{end}}
+      <label class="wide">Тариф по умолчанию для звонка
         <select name="default_plan">
           <option value="">бесплатный тариф (автоматически)</option>
           {{$current := index .Settings "default_plan"}}
           {{range .Plans}}<option value="{{.ID}}" {{if eq .ID $current}}selected{{end}}>{{.Name}}</option>{{end}}
         </select>
       </label>
-      {{if .SMSEnabled}}<p class="muted wide">Этот тариф выдаётся после успешной SMS/звонковой авторизации, если администратор не выбрал другой тариф вручную.</p>{{else}}<p class="muted wide">Этот тариф выдаётся после успешной авторизации по звонку, если администратор не выбрал другой тариф вручную.</p>{{end}}
+      <p class="muted wide">Этот тариф выдаётся после успешной авторизации по звонку, если администратор не выбрал другой тариф вручную.</p>
       <label class="check wide"><input type="checkbox" name="block_random_mac" {{if ne (index .Settings "block_random_mac") "false"}}checked{{end}}> <span>Не пускать пользователей со случайным (приватным) MAC-адресом</span></label>
-      {{if .SMSEnabled}}<label class="wide">Шаблон SMS-кода <input name="sms_template" value="{{index .Settings "sms_template_otp"}}" placeholder="Код доступа: {{"{{code}}"}}. Действует {{"{{ttl}}"}} мин."></label>{{end}}
       <div class="form-actions"><button class="btn primary" type="submit">Сохранить</button></div>
     </form>
   </section>
@@ -129,11 +124,6 @@ AUTH_EXPORT_PASSWORD=пароль</code></pre>
       <div><span>NetFlow хранение</span><b>{{if .Config.NetflowEnabled}}{{.Config.NetflowRetentionDays}} дн.{{else}}—{{end}}</b></div>
       <div><span>NetFlow экспорт</span><b>{{if .Config.NetflowExportURL}}{{.Config.NetflowExportURL}} → {{.Config.NetflowExportTable}}{{else}}выключен{{end}}</b></div>
       <div><span>TTL звонка</span><b>{{.Config.CallTTL}}</b></div>
-      {{if .SMSEnabled}}
-      <div><span>TTL SMS-кода</span><b>{{.Config.OTPTTL}}</b></div>
-      <div><span>Кулдаун SMS</span><b>{{.Config.OTPResend}}</b></div>
-      <div><span>Лимит SMS на номер/день</span><b>{{.Config.SMSMaxPerPhoneDay}}</b></div>
-      {{end}}
       <div><span>Транков</span><b>{{.TrunkCount}}</b></div>
       <div><span>Каталог HotSpot</span><b>{{if .Config.HotspotHTMLDir}}{{.Config.HotspotHTMLDir}}{{else}}не подключён{{end}}</b></div>
     </div>
@@ -188,9 +178,8 @@ AUTH_EXPORT_PASSWORD=пароль</code></pre>
         <label class="check"><input type="checkbox" name="reset_ads"> <span>Реклама</span></label>
         <label class="check"><input type="checkbox" name="reset_nas"> <span>NAS и филиалы</span></label>
         <label class="check"><input type="checkbox" name="reset_sip"> <span>SIP-транки</span></label>
-        {{if .SMSEnabled}}<label class="check"><input type="checkbox" name="reset_sms"> <span>SMS-шлюзы</span></label>{{end}}
       </div>
-      <p class="muted">При удалении пользователей также удаляются их сессии. При удалении тарифов — доступ и купоны. {{if .SMSEnabled}}SIP, NAS, реклама и SMS-шлюзы по умолчанию сохраняются.{{else}}SIP, NAS и реклама по умолчанию сохраняются.{{end}} «Пересоздать тарифы по умолчанию» удаляет текущие тарифы и создаёт стандартный набор.</p>
+      <p class="muted">При удалении пользователей также удаляются их сессии. При удалении тарифов — доступ и купоны. SIP, NAS и реклама по умолчанию сохраняются. «Пересоздать тарифы по умолчанию» удаляет текущие тарифы и создаёт стандартный набор.</p>
       <label>Введите <code>УДАЛИТЬ</code> для подтверждения <input name="confirm" required autocomplete="off"></label>
       <button class="btn danger" type="submit">Удалить выбранное</button>
     </form>

@@ -3,7 +3,6 @@ package web
 import (
 	"context"
 	"encoding/base64"
-	"encoding/json"
 	"fmt"
 	"math"
 	"net/http"
@@ -321,10 +320,8 @@ func (s *Server) adminDashboard(w http.ResponseWriter, r *http.Request) {
 	sessions, _ := s.store.ListActiveSessions(8)
 	audit, _ := s.store.ListAudit(8)
 	trunks, _ := s.store.ListTrunks(false)
-	gateways, _ := s.store.ListGateways(false)
 	pendingAuth, _ := s.store.ListPendingAuthRequests(200)
 	pendingCalls, _ := s.store.ListPendingCallAuth(200)
-	smsSummary := s.store.SMSSummary(startOfToday(loc))
 	funnel := s.store.AuthCounters(startOfToday(loc))
 	start := startOfToday(loc) - 6*86400
 	sessionDaily := s.store.DailySessions(start)
@@ -383,8 +380,6 @@ func (s *Server) adminDashboard(w http.ResponseWriter, r *http.Request) {
 		"Sessions":     sessions,
 		"Audit":        audit,
 		"Trunks":       trunks,
-		"Gateways":     gateways,
-		"SMSToday":     smsSummary,
 		"Funnel":       funnel,
 		"SessionBars":  bars(sessionDaily),
 		"GrantBars":    bars(grantDaily),
@@ -1323,205 +1318,6 @@ func (s *Server) adminAdDelete(w http.ResponseWriter, r *http.Request) {
 }
 
 // ---------------------------------------------------------------------------
-// SMS gateways
-
-func (s *Server) adminSMS(w http.ResponseWriter, r *http.Request) {
-	gateways, _ := s.store.ListGateways(false)
-	logRows, _ := s.store.ListSMSLog(100)
-	type smsLogRow struct {
-		model.SMSMessage
-		Phone     string
-		Attempts  int
-		LastError string
-	}
-	messages := make([]smsLogRow, 0, len(logRows))
-	for _, row := range logRows {
-		phoneText := ""
-		if plain, err := security.Decrypt(s.cfg.MasterKey, row.PhoneEnc); err == nil {
-			phoneText = phone.FormatRU(plain)
-		}
-		messages = append(messages, smsLogRow{
-			SMSMessage: row.SMSMessage,
-			Phone:      phoneText,
-			Attempts:   row.Attempts,
-			LastError:  row.LastError,
-		})
-	}
-	summary := s.store.SMSSummary(startOfToday(s.cfg.Location))
-	s.adminPage(w, r, "admin_sms", map[string]any{
-		"Title":    "SMS-шлюзы",
-		"Page":     "sms",
-		"Gateways": gateways,
-		"Messages": messages,
-		"Summary":  summary,
-	})
-}
-
-func (s *Server) gatewayConfigMap(existing string) map[string]any {
-	out := map[string]any{}
-	if existing == "" {
-		return out
-	}
-	plain, err := security.Decrypt(s.cfg.MasterKey, existing)
-	if err != nil {
-		return out
-	}
-	_ = json.Unmarshal([]byte(plain), &out)
-	return out
-}
-
-func (s *Server) gatewayFromForm(r *http.Request, existing model.SMSGateway) (model.SMSGateway, error) {
-	g := existing
-	g.Name = strings.TrimSpace(r.FormValue("name"))
-	if g.Name == "" {
-		return g, fmt.Errorf("укажите название шлюза")
-	}
-	g.APIType = strings.TrimSpace(r.FormValue("api_type"))
-	if g.APIType == "" {
-		g.APIType = "generic"
-	}
-	g.BaseURL = strings.TrimSpace(r.FormValue("base_url"))
-	g.Sender = strings.TrimSpace(r.FormValue("sender"))
-	g.BodyTemplate = strings.TrimSpace(r.FormValue("body_template"))
-	g.Priority = formInt(r, "priority", 100)
-	g.Enabled = r.FormValue("enabled") != ""
-	g.TestNumber = strings.TrimSpace(r.FormValue("test_number"))
-
-	cfgMap := s.gatewayConfigMap(g.ConfigEnc)
-	setIf := func(key, value string) {
-		if strings.TrimSpace(value) != "" {
-			cfgMap[key] = strings.TrimSpace(value)
-		}
-	}
-	setIf("api_key", r.FormValue("api_key"))
-	setIf("auth_type", r.FormValue("auth_type"))
-	setIf("username", r.FormValue("username"))
-	setIf("password", r.FormValue("password"))
-	setIf("body", r.FormValue("body"))
-	setIf("message_id_path", r.FormValue("message_id_path"))
-	setIf("status_path", r.FormValue("status_path"))
-	if len(cfgMap) > 0 {
-		raw, _ := json.Marshal(cfgMap)
-		enc, err := security.Encrypt(s.cfg.MasterKey, string(raw))
-		if err != nil {
-			return g, err
-		}
-		g.ConfigEnc = enc
-	}
-	if secret := r.FormValue("webhook_secret"); strings.TrimSpace(secret) != "" {
-		enc, err := security.Encrypt(s.cfg.MasterKey, strings.TrimSpace(secret))
-		if err != nil {
-			return g, err
-		}
-		g.WebhookSecretEnc = enc
-	}
-	return g, nil
-}
-
-func (s *Server) uniqueGatewayCode(name string) string {
-	base := slugCode(name)
-	if base == "" {
-		base = "gw"
-	}
-	code := base
-	for attempt := 0; attempt < 10; attempt++ {
-		if _, err := s.store.GetGatewayByCode(code); err != nil {
-			return code
-		}
-		code = base + "-" + strings.ToLower(security.RandomHex(2))
-	}
-	return base + "-" + strings.ToLower(security.RandomHex(3))
-}
-
-func (s *Server) adminSMSCreate(w http.ResponseWriter, r *http.Request) {
-	if !s.checkCSRF(r) {
-		redirectMsg(w, r, "/sms", "", "CSRF-токен неверен")
-		return
-	}
-	_ = r.ParseForm()
-	g, err := s.gatewayFromForm(r, model.SMSGateway{})
-	if err != nil {
-		redirectMsg(w, r, "/sms", "", err.Error())
-		return
-	}
-	if code := strings.TrimSpace(r.FormValue("code")); code != "" {
-		g.Code = code
-	} else {
-		g.Code = s.uniqueGatewayCode(g.Name)
-	}
-	if _, err := s.store.CreateGateway(g); err != nil {
-		redirectMsg(w, r, "/sms", "", "Не удалось сохранить шлюз: "+err.Error())
-		return
-	}
-	s.audit(r, "sms_gateway.create", g.Code)
-	redirectMsg(w, r, "/sms", "Шлюз добавлен", "")
-}
-
-func (s *Server) adminSMSUpdate(w http.ResponseWriter, r *http.Request) {
-	if !s.checkCSRF(r) {
-		redirectMsg(w, r, "/sms", "", "CSRF-токен неверен")
-		return
-	}
-	_ = r.ParseForm()
-	id := r.FormValue("id")
-	existing, err := s.store.GetGateway(id)
-	if err != nil {
-		redirectMsg(w, r, "/sms", "", "Шлюз не найден")
-		return
-	}
-	g, err := s.gatewayFromForm(r, existing)
-	if err != nil {
-		redirectMsg(w, r, "/sms", "", err.Error())
-		return
-	}
-	if err := s.store.UpdateGateway(g); err != nil {
-		redirectMsg(w, r, "/sms", "", "Не удалось сохранить шлюз")
-		return
-	}
-	s.audit(r, "sms_gateway.update", g.Code)
-	redirectMsg(w, r, "/sms", "Шлюз сохранён", "")
-}
-
-func (s *Server) adminSMSDelete(w http.ResponseWriter, r *http.Request) {
-	if !s.checkCSRF(r) {
-		redirectMsg(w, r, "/sms", "", "CSRF-токен неверен")
-		return
-	}
-	_ = r.ParseForm()
-	if err := s.store.DeleteGateway(r.FormValue("id")); err != nil {
-		redirectMsg(w, r, "/sms", "", "Не удалось удалить шлюз")
-		return
-	}
-	s.audit(r, "sms_gateway.delete", r.FormValue("id"))
-	redirectMsg(w, r, "/sms", "Шлюз удалён", "")
-}
-
-func (s *Server) sendTestSMS(r *http.Request, gatewayID, rawPhone string) error {
-	e164, err := phone.Normalize(rawPhone, s.cfg.SMSDefaultCountry, s.cfg.SMSAllowedCountries)
-	if err != nil {
-		return fmt.Errorf("некорректный номер телефона")
-	}
-	if s.sms == nil {
-		return fmt.Errorf("SMS-сервис не запущен")
-	}
-	_, err = s.sms.Test(context.Background(), gatewayID, e164)
-	return err
-}
-
-func (s *Server) adminSMSTest(w http.ResponseWriter, r *http.Request) {
-	if !s.checkCSRF(r) {
-		redirectMsg(w, r, "/sms", "", "CSRF-токен неверен")
-		return
-	}
-	_ = r.ParseForm()
-	if err := s.sendTestSMS(r, r.FormValue("id"), r.FormValue("phone")); err != nil {
-		redirectMsg(w, r, "/sms", "", "Тест не удался: "+err.Error())
-		return
-	}
-	redirectMsg(w, r, "/sms", "Тестовое SMS отправлено", "")
-}
-
-// ---------------------------------------------------------------------------
 // SIP trunks
 
 func (s *Server) adminSIP(w http.ResponseWriter, r *http.Request) {
@@ -2044,10 +1840,6 @@ type authLogRow struct {
 }
 
 func (s *Server) adminCodes(w http.ResponseWriter, r *http.Request) {
-	method := strings.TrimSpace(r.URL.Query().Get("method"))
-	if method != "sms" && method != "call" {
-		method = "all"
-	}
 	phoneText := func(enc string) string {
 		if plain, err := security.Decrypt(s.cfg.MasterKey, enc); err == nil {
 			return phone.FormatRU(plain)
@@ -2055,58 +1847,44 @@ func (s *Server) adminCodes(w http.ResponseWriter, r *http.Request) {
 		return ""
 	}
 	var rows []authLogRow
-	if method == "all" || method == "sms" {
-		logRows, _ := s.store.ListSMSLog(300)
-		for _, row := range logRows {
-			if row.Template != "otp" {
-				continue
-			}
-			rows = append(rows, authLogRow{
-				Time: row.CreatedAt, Method: "sms", Phone: phoneText(row.PhoneEnc),
-				Detail: row.Text, Status: row.Status, Extra: row.LastError,
-			})
-		}
+	trunks, _ := s.store.ListTrunks(false)
+	names := make(map[string]string, len(trunks))
+	for _, t := range trunks {
+		names[t.ID] = t.Name
 	}
-	if method == "all" || method == "call" {
-		trunks, _ := s.store.ListTrunks(false)
-		names := make(map[string]string, len(trunks))
-		for _, t := range trunks {
-			names[t.ID] = t.Name
+	calls, _ := s.store.ListCallAuth(300)
+	for _, c := range calls {
+		detail := c.DID
+		if name := names[c.TrunkID]; name != "" {
+			if detail != "" {
+				detail += " · "
+			}
+			detail += name
 		}
-		calls, _ := s.store.ListCallAuth(300)
-		for _, c := range calls {
-			detail := c.DID
-			if name := names[c.TrunkID]; name != "" {
-				if detail != "" {
-					detail += " · "
-				}
-				detail += name
-			}
-			caller := ""
-			if plain, err := security.Decrypt(s.cfg.MasterKey, c.FromNumberEnc); err == nil && plain != "" {
-				caller = phone.FormatRU(plain)
-			}
-			extra := c.IP
-			if caller != "" {
-				extra = "звонок с " + caller
-				if c.CallID != "" {
-					extra += " · " + c.CallID
-				}
-			} else if c.CallID != "" {
-				extra = c.CallID
-			}
-			rows = append(rows, authLogRow{
-				Time: c.CreatedAt, Method: "call", Phone: phoneText(c.PhoneEnc),
-				Detail: detail, Status: c.Status, Extra: extra,
-			})
+		caller := ""
+		if plain, err := security.Decrypt(s.cfg.MasterKey, c.FromNumberEnc); err == nil && plain != "" {
+			caller = phone.FormatRU(plain)
 		}
+		extra := c.IP
+		if caller != "" {
+			extra = "звонок с " + caller
+			if c.CallID != "" {
+				extra += " · " + c.CallID
+			}
+		} else if c.CallID != "" {
+			extra = c.CallID
+		}
+		rows = append(rows, authLogRow{
+			Time: c.CreatedAt, Method: "call", Phone: phoneText(c.PhoneEnc),
+			Detail: detail, Status: c.Status, Extra: extra,
+		})
 	}
 	sort.SliceStable(rows, func(i, j int) bool { return rows[i].Time > rows[j].Time })
 	s.adminPage(w, r, "admin_codes", map[string]any{
 		"Title":  "Логи авторизации",
 		"Page":   "codes",
 		"Rows":   rows,
-		"Method": method,
+		"Method": "call",
 	})
 }
 
@@ -2834,14 +2612,12 @@ func (s *Server) adminReports(w http.ResponseWriter, r *http.Request) {
 	topTraffic, _ := s.store.TrafficByUser(weekAgoDate, 20)
 	audit, _ := s.store.ListAudit(50)
 	funnel := s.store.AuthCounters(today)
-	smsSummary := s.store.SMSSummary(today)
 	data := map[string]any{
 		"Title":      "Отчёты",
 		"Page":       "reports",
 		"TopTraffic": topTraffic,
 		"Audit":      audit,
 		"Funnel":     funnel,
-		"SMS":        smsSummary,
 		"AYesterday": startOfToday(loc) - 86400,
 	}
 	if s.sip != nil {
@@ -2947,7 +2723,6 @@ func (s *Server) adminSettingsSave(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	_ = r.ParseForm()
-	smsOn := r.FormValue("sms_enabled") != ""
 	updates := map[string]string{
 		model.SettingSiteName:        strings.TrimSpace(r.FormValue("site_name")),
 		model.SettingTimezone:        strings.TrimSpace(r.FormValue("timezone")),
@@ -2958,7 +2733,7 @@ func (s *Server) adminSettingsSave(w http.ResponseWriter, r *http.Request) {
 		model.SettingHotspotLoginURL: strings.TrimSpace(r.FormValue("hotspot_login_url")),
 		model.SettingBrandName:       strings.TrimSpace(r.FormValue("brand_name")),
 		model.SettingBrandIcon:       strings.TrimSpace(r.FormValue("brand_icon")),
-		model.SettingRedirectURL:     strings.TrimSpace(r.FormValue("redirect_url")), model.SettingSMSOTPTemplate: strings.TrimSpace(r.FormValue("sms_template")),
+		model.SettingRedirectURL:     strings.TrimSpace(r.FormValue("redirect_url")),
 		model.SettingPortalSession: func() string {
 			days := strings.TrimSpace(r.FormValue("portal_session_days"))
 			if days == "" {
@@ -3086,35 +2861,17 @@ func (s *Server) adminSettingsSave(w http.ResponseWriter, r *http.Request) {
 	} else {
 		updates[model.SettingBlockRandomMAC] = "false"
 	}
-	if smsOn {
-		updates[model.SettingSMSEnabled] = "true"
-	} else {
-		updates[model.SettingSMSEnabled] = "false"
-	}
+	updates[model.SettingSMSEnabled] = "false"
 	primary := r.FormValue("auth_primary")
 	fallback := r.FormValue("auth_fallback")
-	valid := func(v string) bool {
-		return v == model.MethodCall || v == model.MethodSMS || v == "none"
+	if primary != model.MethodCall && primary != "none" {
+		primary = "none"
 	}
-	if !smsOn {
-		// SMS is disabled: never keep it as an auth method. Promote the
-		// fallback if the primary was SMS, and clear SMS from the fallback.
-		if primary == model.MethodSMS {
-			primary = fallback
-		}
-		if primary == model.MethodSMS {
-			primary = "none"
-		}
-		if fallback == model.MethodSMS {
-			fallback = "none"
-		}
+	if fallback != model.MethodCall && fallback != "none" {
+		fallback = "none"
 	}
-	if valid(primary) {
-		updates[model.SettingAuthPrimary] = primary
-	}
-	if valid(fallback) {
-		updates[model.SettingAuthFallback] = fallback
-	}
+	updates[model.SettingAuthPrimary] = primary
+	updates[model.SettingAuthFallback] = fallback
 	if err := s.store.SetSettings(updates); err != nil {
 		redirectMsg(w, r, "/settings", "", "Не удалось сохранить настройки")
 		return
@@ -3143,11 +2900,10 @@ func (s *Server) adminSettingsResetData(w http.ResponseWriter, r *http.Request) 
 		Ads:           r.FormValue("reset_ads") != "",
 		NAS:           r.FormValue("reset_nas") != "",
 		SIP:           r.FormValue("reset_sip") != "",
-		SMS:           r.FormValue("reset_sms") != "",
 		RecreatePlans: r.FormValue("reset_recreate_plans") != "",
 	}
 	if !opts.Users && !opts.Plans && !opts.Coupons && !opts.Sessions &&
-		!opts.Audit && !opts.Ads && !opts.NAS && !opts.SIP && !opts.SMS &&
+		!opts.Audit && !opts.Ads && !opts.NAS && !opts.SIP &&
 		!opts.RecreatePlans {
 		redirectMsg(w, r, "/settings", "", "Выберите, что удалить")
 		return
@@ -3165,7 +2921,6 @@ func (s *Server) adminSettingsResetData(w http.ResponseWriter, r *http.Request) 
 		{opts.Ads, "реклама"},
 		{opts.NAS, "NAS"},
 		{opts.SIP, "SIP-транки"},
-		{opts.SMS, "SMS-шлюзы"},
 	} {
 		if item.on {
 			selected = append(selected, item.label)
@@ -3189,11 +2944,7 @@ func (s *Server) adminSettingsResetData(w http.ResponseWriter, r *http.Request) 
 func (s *Server) adminHelp(w http.ResponseWriter, r *http.Request) {
 	kind := r.URL.Query().Get("kind")
 	if kind == "" {
-		if s.smsEnabled() {
-			kind = "sms"
-		} else {
-			kind = "law"
-		}
+		kind = "law"
 	}
 	s.adminPage(w, r, "admin_help", map[string]any{
 		"Title": "Справка",

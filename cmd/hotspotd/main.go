@@ -139,7 +139,6 @@ func run() error {
 	})
 
 	smsSvc := sms.New(st, cfg, log)
-	go smsSvc.Run(ctx)
 
 	authSvc := auth.New(st, cfg, smsSvc, log)
 
@@ -187,7 +186,7 @@ func run() error {
 		}
 	}
 
-	webSrv, err := web.New(st, cfg, authSvc, smsSvc, log)
+	webSrv, err := web.New(st, cfg, authSvc, log)
 	if err != nil {
 		return fmt.Errorf("web: %w", err)
 	}

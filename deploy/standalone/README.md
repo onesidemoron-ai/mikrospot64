@@ -11,7 +11,7 @@ is never used for billing.
 
 | Port | Protocol | Purpose |
 |------|----------|---------|
-| 8080 | HTTP | Guest portal, public API, SMS webhooks, `/healthz`, `/readyz` |
+| 8080 | HTTP | Guest portal, public API, `/healthz`, `/readyz` |
 | 8081 | HTTP | Setup wizard and admin UI (keep on localhost/LAN) |
 | 1812 | UDP | RADIUS authentication |
 | 1813 | UDP | RADIUS accounting |
@@ -21,13 +21,13 @@ is never used for billing.
 | 2055 | UDP | NetFlow-lite (disabled by default) |
 | 9090 | HTTP | Prometheus metrics (keep on localhost/LAN) |
 
-Incoming-call authorization is primary and SMS is the fallback. The priority is
-switchable in **Настройки**. Outbound SIP calls are disabled by design.
+Authorization is by incoming call, voucher/login, or manual approval by an
+administrator. Outbound SIP calls are disabled by design.
 
 The admin UI defaults to a dark theme; the ☀/☾ button switches to light and the
 choice is stored in the browser. It also includes:
 
-- **Настройки** — default plan for SMS/call auth and the “block random MAC”
+- **Настройки** — default plan for call auth and the “block random MAC”
   option (enabled by default).
 - **Тарифы** — daily traffic reset at a chosen time, post-limit throttle
   speeds, and a QoS parent queue name.
@@ -35,11 +35,8 @@ choice is stored in the browser. It also includes:
   traffic/time, set speed, reset quota.
 - **HTTPS** — self-signed certificate on ports 8443 (portal) and 8444 (admin);
   a valid certificate/key can be installed in **TLS**.
-- **Ожидают** — manual approval queue for SMS, incoming-call and manual requests.
-- **Коды** — recent OTP codes with recipient, status and delivery error, so an
-  administrator can dictate a code when no SMS gateway is available.
-- **SMS** — delivery log with recipient number, message text (including the OTP
-  code), status, attempts and the last error, even when no gateway is configured.
+- **Ожидают** — manual approval queue for incoming-call and manual requests.
+- **События** — recent incoming-call attempts with number and status.
 - **Шаблон** — reads/writes `login.html` in a RouterOS `hotspot` directory mounted
   into the container (`HOTSPOT_HTML_DIR`).
 
@@ -159,8 +156,7 @@ docker run -d --name hotspot-auth \
 2. Publish the RouterOS login template `routeros/login.html` so guests are sent
    to `/portal` with `link-login-only`, `mac` and `ip` preserved.
 3. Create a SIP trunk in **SIP** and press **Тест REGISTER**.
-4. Create SMS gateways in **SMS**, or keep call authorization only.
-5. Create tariffs and vouchers.
+4. Create tariffs and vouchers.
 
 Caveats:
 

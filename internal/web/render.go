@@ -27,7 +27,6 @@ var pageNames = []string{
 	"admin_voucher_print",
 	"admin_coupons",
 	"admin_coupons_result",
-	"admin_sms",
 	"admin_codes",
 	"admin_ads",
 	"admin_sip",
@@ -414,8 +413,6 @@ func statusName(v string) string {
 		return "отменён"
 	case "call":
 		return "звонок"
-	case "sms":
-		return "SMS"
 	case "manual":
 		return "ручная заявка"
 	case "voucher":

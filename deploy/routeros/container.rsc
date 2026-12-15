@@ -57,11 +57,8 @@
 /container/envs/add list=ENV_HS key=RADIUS_ACCT_ADDR value=":1813"
 /container/envs/add list=ENV_HS key=RADIUS_COA_ADDR value=":3799"
 /container/envs/add list=ENV_HS key=AUTH_PRIMARY value="call"
-/container/envs/add list=ENV_HS key=AUTH_FALLBACK value="sms"
 /container/envs/add list=ENV_HS key=SIP_ENABLED value="true"
 /container/envs/add list=ENV_HS key=SIP_EXTERNAL_IP value="$wanIP"
-/container/envs/add list=ENV_HS key=SMS_DEFAULT_COUNTRY value="RU"
-/container/envs/add list=ENV_HS key=SMS_ALLOWED_COUNTRIES value="RU,KZ,BY"
 /container/envs/add list=ENV_HS key=NETFLOW_ENABLED value="false"
 
 # ---------------------------------------------------------------------------
@@ -87,10 +84,10 @@
 /container/set [find name=hotspot-auth] memory-high=268435456
 
 # ---------------------------------------------------------------------------
-# 4. Publish the portal, SMS webhook, admin UI and SIP
-# Portal + SMS webhook: 8080 is public. Put HTTPS in front if possible.
+# 4. Publish the portal, admin UI and SIP
+# Portal: 8080 is public. Put HTTPS in front if possible.
 /ip/firewall/nat/add chain=dstnat action=dst-nat protocol=tcp dst-port=8080 \
-    to-addresses=$containerIP to-ports=8080 comment="hotspot portal and SMS webhook"
+    to-addresses=$containerIP to-ports=8080 comment="hotspot portal"
 
 # Admin UI: only through the router LAN address.
 /ip/firewall/nat/add chain=dstnat action=dst-nat dst-address=$lanIP protocol=tcp dst-port=8081 \

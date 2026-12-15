@@ -40,10 +40,10 @@ func testServer(t *testing.T) (*Server, *store.Store, *config.Config) {
 		PortalBaseURL: "http://portal.test",
 		AdminBaseURL:  "http://admin.test",
 		AuthPrimary:   "call",
-		AuthFallback:  "sms",
+		AuthFallback:  "none",
 		GrantTTL:      2 * time.Minute,
 	}
-	srv, err := New(st, cfg, nil, nil, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	srv, err := New(st, cfg, nil, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
 		t.Fatalf("new web server: %v", err)
 	}
@@ -63,20 +63,16 @@ func TestTemplatesRender(t *testing.T) {
 		data["Admin"] = map[string]any{"Login": "admin"}
 		data["CSRF"] = "csrf"
 		data["Page"] = name
-		data["Kind"] = "sms"
+		data["Kind"] = "law"
 		data["AuthPrimary"] = model.MethodCall
-		data["AuthFallback"] = model.MethodSMS
+		data["AuthFallback"] = "none"
 		data["CallEnabled"] = true
-		data["SMSEnabled"] = true
 		data["PhoneAuthEnabled"] = true
 		data["DefaultMethod"] = "call"
 		data["BlockRandomMAC"] = false
 		data["SetupDone"] = true
-		data["Summary"] = store.SMSSummary{}
-		data["SMSToday"] = store.SMSSummary{}
 		data["Type"] = model.CouponTime
 		data["Value"] = int64(0)
-		data["SMS"] = store.SMSSummary{}
 		data["Funnel"] = store.AuthCounters{}
 		data["Stats"] = store.Stats{}
 		data["Settings"] = map[string]string{}
@@ -1037,5 +1033,88 @@ func TestSessionLogsQuery(t *testing.T) {
 	}
 	if got := deviceName("Mozilla/5.0 (Linux; Android 15; 22081212UG Build/AQ3A.250226.002; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/157.0.8103.50 Mobile Safari/537.36"); got != "Android 15 · 22081212UG · Chrome 157 · WebView" {
 		t.Fatalf("android deviceName = %q", got)
+	}
+}
+
+func TestSMSCannotBeEnabled(t *testing.T) {
+	srv, st, _ := testServer(t)
+	ts := httptest.NewServer(srv.AdminHandler())
+	defer ts.Close()
+	jar, _ := cookiejar.New(nil)
+	client := &http.Client{Jar: jar}
+
+	post := func(path string, form url.Values) *http.Response {
+		t.Helper()
+		resp, err := client.PostForm(ts.URL+path, form)
+		if err != nil {
+			t.Fatalf("POST %s: %v", path, err)
+		}
+		return resp
+	}
+	read := func(resp *http.Response) string {
+		t.Helper()
+		defer resp.Body.Close()
+		body, err := io.ReadAll(resp.Body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(body)
+	}
+
+	resp := post("/setup", url.Values{
+		"login": {"admin"}, "password": {"SuperSecretPass123"}, "password2": {"SuperSecretPass123"},
+		"site_name": {"Test WiFi"}, "timezone": {"UTC"}, "currency": {"RUB"},
+		"portal_base_url": {"http://portal.test"}, "radius_secret": {"radius-test-secret"},
+	})
+	_ = read(resp)
+	resp = post("/login", url.Values{"login": {"admin"}, "password": {"SuperSecretPass123"}})
+	_ = read(resp)
+
+	resp, err := client.Get(ts.URL + "/settings")
+	if err != nil {
+		t.Fatal(err)
+	}
+	body := read(resp)
+	if strings.Contains(strings.ToLower(body), "sms") {
+		t.Fatal("settings page still exposes SMS")
+	}
+	csrf := regexp.MustCompile(`name="csrf" value="([^"]+)"`).FindStringSubmatch(body)
+	if len(csrf) != 2 {
+		t.Fatal("csrf token not found")
+	}
+	resp = post("/settings", url.Values{
+		"csrf": {csrf[1]}, "site_name": {"Test WiFi"}, "timezone": {"UTC"},
+		"portal_session_days": {"14"}, "log_retention_days": {"365"},
+		"idle_timeout_minutes": {"60"}, "idle_traffic_threshold_kb": {"4"},
+		"hotspot_idle_timeout_minutes": {"0"}, "dhcp_lease_minutes": {"480"},
+		"radius_interim_seconds": {"10"}, "portal_base_url": {"http://portal.test"},
+		"redirect_url": {"https://MikroSpot.ru"}, "auth_primary": {"sms"},
+		"auth_fallback": {"sms"}, "sms_enabled": {"on"}, "block_random_mac": {"on"},
+	})
+	_ = read(resp)
+	if got := st.GetSetting(model.SettingSMSEnabled); got != "false" {
+		t.Fatalf("sms_enabled = %q, want false", got)
+	}
+	if got := st.GetSetting(model.SettingAuthPrimary); got == model.MethodSMS {
+		t.Fatal("SMS was saved as primary auth method")
+	}
+	if got := st.GetSetting(model.SettingAuthFallback); got == model.MethodSMS {
+		t.Fatal("SMS was saved as fallback auth method")
+	}
+
+	resp, err = client.Get(ts.URL + "/sms")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = resp.Body.Close()
+	if resp.StatusCode != http.StatusNotFound {
+		t.Fatalf("/sms status = %d, want 404", resp.StatusCode)
+	}
+
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/start", strings.NewReader(`{"phone":"+79000000000","method":"sms","consent":true}`))
+	srv.PublicHandler().ServeHTTP(rec, req)
+	if rec.Code == http.StatusOK {
+		t.Fatal("SMS auth start was accepted")
 	}
 }

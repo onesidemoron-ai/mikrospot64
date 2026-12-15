@@ -44,9 +44,6 @@
         {{if .CallEnabled}}<button class="auth-method {{if eq .DefaultMethod "call"}}active{{end}}" data-method="call" type="button">
           <span class="am-icon">☎</span><span class="am-title">Звонок</span><span class="am-sub">входящий вызов</span>
         </button>{{end}}
-        {{if .SMSEnabled}}<button class="auth-method {{if eq .DefaultMethod "sms"}}active{{end}}" data-method="sms" type="button">
-          <span class="am-icon">✉</span><span class="am-title">SMS-код</span><span class="am-sub">код в сообщении</span>
-        </button>{{end}}
         <button class="auth-method {{if eq .DefaultMethod "voucher"}}active{{end}}" data-method="voucher" type="button">
           <span class="am-icon">⌘</span><span class="am-title">Логин / пароль</span><span class="am-sub">ваучер или пользователь</span>
         </button>
@@ -62,7 +59,7 @@
           <span>Согласен на обработку номера для авторизации доступа</span>
         </label>
         <button id="start-btn" class="btn primary btn-lg btn-block" type="button">Продолжить</button>
-        <button id="manual-btn" class="btn ghost" type="button">{{if and .CallEnabled .SMSEnabled}}Нет звонка/SMS{{else if .CallEnabled}}Нет звонка{{else if .SMSEnabled}}Нет SMS{{else}}Запросить{{end}} — запросить у администратора</button>
+        <button id="manual-btn" class="btn ghost" type="button">{{if .CallEnabled}}Нет звонка{{else}}Запросить{{end}} — запросить у администратора</button>
         <p id="auth-error" class="error-text" hidden></p>
       </div>
 
@@ -83,17 +80,6 @@
         <div class="progress"><div id="call-progress" class="progress-bar"></div></div>
         <p id="call-timer" class="muted"></p>
         <button id="call-cancel" class="btn ghost" type="button">Отмена</button>
-      </div>
-
-      <div id="panel-sms" hidden style="display:none">
-        <p>Введите код из SMS, отправленного на <b id="sms-phone">номер</b>.</p>
-        <p id="sms-note" class="muted" hidden></p>
-        <div class="row">
-          <input id="sms-code" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="000000">
-          <button id="verify-btn" class="btn primary" type="button">Проверить</button>
-        </div>
-        <p class="muted">Не пришло? <button id="resend-btn" class="link" type="button">Отправить повторно</button> <span id="resend-timer"></span></p>
-        <p id="sms-error" class="error-text" hidden></p>
       </div>
 
       <div id="panel-voucher" hidden style="display:none">
@@ -211,7 +197,7 @@
 </main>
 <script>
 (function () {
-  var state = { method: '{{.DefaultMethod}}', id: null, timer: null, deadline: 0, resend: 0, tick: null, ctx: null, pendingGrant: null, adDue: false, ended: false, device: false, reuseTimer: 0, adTimer: 0, sessionTimer: 0, token: '', couponView: false, couponResp: null };
+  var state = { method: '{{.DefaultMethod}}', id: null, timer: null, deadline: 0, tick: null, ctx: null, pendingGrant: null, adDue: false, ended: false, device: false, reuseTimer: 0, adTimer: 0, sessionTimer: 0, token: '', couponView: false, couponResp: null };
   var tokenKey = 'hs_portal_token';
   try { state.token = sessionStorage.getItem(tokenKey) || ''; } catch (e) {}
   function tokenHeaders() { return state.token ? { 'X-Portal-Token': state.token } : {}; }
@@ -371,9 +357,9 @@
     Array.prototype.forEach.call(document.querySelectorAll('.auth-method'), function (t) {
       t.classList.toggle('active', t.getAttribute('data-method') === m);
     });
-    hide('panel-call'); hide('panel-sms'); hide('panel-voucher'); hide('panel-phone'); hide('panel-success'); hide('panel-manual');
+    hide('panel-call'); hide('panel-voucher'); hide('panel-phone'); hide('panel-success'); hide('panel-manual');
     if (m === 'voucher') show('panel-voucher'); else show('panel-phone');
-    err('auth-error', ''); err('sms-error', ''); err('voucher-error', '');
+    err('auth-error', ''); err('voucher-error', '');
   }
   Array.prototype.forEach.call(document.querySelectorAll('.auth-method'), function (t) {
     t.addEventListener('click', function () { setMethod(t.getAttribute('data-method')); });
@@ -447,7 +433,7 @@
     $('hero-lead').textContent = 'Введите эти логин и пароль на странице подключения Wi-Fi.';
     var card = $('auth-card');
     if (card) { card.hidden = false; card.style.display = ''; }
-    hide('panel-phone'); hide('panel-call'); hide('panel-sms'); hide('panel-voucher'); hide('panel-manual');
+    hide('panel-phone'); hide('panel-call'); hide('panel-voucher'); hide('panel-manual');
     show('panel-success');
     renderGrantPlan();
     $('grant-user').textContent = grant.username;
@@ -500,7 +486,7 @@
     hide('session-card');
     hide('device-card');
     show('auth-view');
-    hide('panel-phone'); hide('panel-call'); hide('panel-sms'); hide('panel-voucher'); hide('panel-manual');
+    hide('panel-phone'); hide('panel-call'); hide('panel-voucher'); hide('panel-manual');
     show('panel-success');
     form.hidden = false;
     form.submit();
@@ -587,7 +573,7 @@
         if (j.status === 'verified' && (j.grant || j.ad_due)) { stopTimers(); handleGrant(j); return; }
         if (j.status === 'expired' || j.status === 'failed' || j.status === 'cancelled') {
           stopTimers();
-          var box = state.method === 'call' ? 'auth-error' : (state.method === 'manual' ? 'manual-error' : 'sms-error');
+          var box = state.method === 'call' ? 'auth-error' : 'manual-error';
           err(box, 'Запрос истёк или отклонён. Попробуйте ещё раз.');
           return;
         }
@@ -625,18 +611,8 @@
             if (left <= 0) stopTimers();
           }, 1000);
         } else {
-          hide('panel-phone'); show('panel-sms');
-          $('sms-phone').textContent = phone;
-          var note = $('sms-note');
-          if (j.sms_sent === false) {
-            note.hidden = false;
-            note.textContent = 'SMS-шлюз не настроен. Код можно получить у администратора.';
-          } else {
-            note.hidden = true;
-            note.textContent = '';
-          }
-          state.deadline = Date.now() + (j.expires_in || 300) * 1000;
-          state.resend = Date.now() + (j.resend_after || 60) * 1000;
+          err('auth-error', 'Неизвестный способ авторизации.');
+          return;
         }
         poll(j.request_id);
       })
@@ -655,7 +631,7 @@
       .then(function (j) {
         state.id = j.request_id;
         state.deadline = Date.now() + (j.expires_in || 900) * 1000;
-        hide('panel-phone'); hide('panel-call'); hide('panel-sms'); hide('panel-voucher'); hide('panel-success');
+        hide('panel-phone'); hide('panel-call'); hide('panel-voucher'); hide('panel-success');
         show('panel-manual');
         state.tick = setInterval(function () {
           var left = (state.deadline - Date.now()) / 1000;
@@ -672,35 +648,6 @@
     hide('panel-manual');
     show('panel-phone');
   });
-
-  $('verify-btn').addEventListener('click', function () {
-    err('sms-error', '');
-    api('/api/v1/auth/verify', { request_id: state.id, code: $('sms-code').value.trim() })
-      .then(function (j) { stopTimers(); handleGrant(j); })
-      .catch(function (e) {
-        err('sms-error', e.message);
-        if (e.message.indexOf('попыт') >= 0 || /attempt/i.test(e.message)) stopTimers();
-      });
-  });
-
-  $('resend-btn').addEventListener('click', function () {
-    if (Date.now() < state.resend) return;
-    api('/api/v1/auth/resend', { request_id: state.id })
-      .then(function (j) {
-        state.deadline = Date.now() + j.expires_in * 1000;
-        state.resend = Date.now() + (j.resend_after || 60) * 1000;
-        var note = $('sms-note');
-        if (j.sms_sent === false) {
-          note.hidden = false;
-          note.textContent = 'SMS-шлюз не настроен. Код можно получить у администратора.';
-        }
-      })
-      .catch(function (e) { err('sms-error', e.message); });
-  });
-  setInterval(function () {
-    var left = (state.resend - Date.now()) / 1000;
-    $('resend-timer').textContent = left > 0 ? '(через ' + Math.ceil(left) + ' с)' : '';
-  }, 1000);
 
   $('voucher-btn').addEventListener('click', function () {
     err('voucher-error', '');
