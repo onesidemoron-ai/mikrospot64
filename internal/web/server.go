@@ -753,14 +753,7 @@ func (s *Server) authPrimary() string {
 }
 
 func (s *Server) authFallback() string {
-	v := s.cfg.AuthFallback
-	if setting := s.store.GetSetting(model.SettingAuthFallback); setting != "" {
-		v = setting
-	}
-	if v == model.MethodSMS {
-		return "none"
-	}
-	return v
+	return "none"
 }
 
 func (s *Server) paidPlansEnabled() bool {

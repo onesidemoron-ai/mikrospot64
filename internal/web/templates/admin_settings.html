@@ -52,12 +52,6 @@
           <option value="none" {{if eq (index .Settings "auth_primary") "none"}}selected{{end}}>выключено</option>
         </select>
       </label>
-      <label>Резервный способ
-        <select name="auth_fallback">
-          <option value="call" {{if eq (index .Settings "auth_fallback") "call"}}selected{{end}}>звонок</option>
-          <option value="none" {{if eq (index .Settings "auth_fallback") "none"}}selected{{end}}>выключено</option>
-        </select>
-      </label>
       <label class="wide">Тариф по умолчанию для звонка
         <select name="default_plan">
           <option value="">бесплатный тариф (автоматически)</option>

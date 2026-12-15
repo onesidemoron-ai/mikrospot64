@@ -1090,6 +1090,9 @@ func TestSMSCannotBeEnabled(t *testing.T) {
 	if strings.Contains(strings.ToLower(body), "sms") {
 		t.Fatal("settings page still exposes SMS")
 	}
+	if strings.Contains(body, "auth_fallback") || strings.Contains(body, "Резервный способ") {
+		t.Fatal("settings page still exposes the fallback auth method")
+	}
 	if !strings.Contains(body, `name="age_confirm_text"`) || !strings.Contains(body, `name="data_consent_text"`) {
 		t.Fatal("consent text fields are missing from settings")
 	}
@@ -1118,8 +1121,8 @@ func TestSMSCannotBeEnabled(t *testing.T) {
 	if got := st.GetSetting(model.SettingAuthPrimary); got == model.MethodSMS {
 		t.Fatal("SMS was saved as primary auth method")
 	}
-	if got := st.GetSetting(model.SettingAuthFallback); got == model.MethodSMS {
-		t.Fatal("SMS was saved as fallback auth method")
+	if got := st.GetSetting(model.SettingAuthFallback); got != "none" {
+		t.Fatalf("auth fallback = %q, want none", got)
 	}
 
 	resp = post("/settings/consent", url.Values{

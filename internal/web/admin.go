@@ -2874,15 +2874,11 @@ func (s *Server) adminSettingsSave(w http.ResponseWriter, r *http.Request) {
 	}
 	updates[model.SettingSMSEnabled] = "false"
 	primary := r.FormValue("auth_primary")
-	fallback := r.FormValue("auth_fallback")
 	if primary != model.MethodCall && primary != "none" {
 		primary = "none"
 	}
-	if fallback != model.MethodCall && fallback != "none" {
-		fallback = "none"
-	}
 	updates[model.SettingAuthPrimary] = primary
-	updates[model.SettingAuthFallback] = fallback
+	updates[model.SettingAuthFallback] = "none"
 	if updates[model.SettingAgeConfirmText] == "" {
 		updates[model.SettingAgeConfirmText] = model.DefaultAgeConfirmText
 	}
