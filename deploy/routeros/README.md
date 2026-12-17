@@ -59,16 +59,14 @@ Admin: `http://<lanIP>:8081/`
 
 ## Docker Hub
 
-RouterOS does not reliably select a platform from a multi-arch manifest, so
-use the architecture-specific image tag:
+The image is available as a multi-arch `latest` / `standalone-2.99.77` tag or
+as architecture-specific tags:
 
 - ARM64: `onesidemoron/mikrospot64:arm64`
 - ARM32: `onesidemoron/mikrospot64:arm32`
 - amd64/CHR: `onesidemoron/mikrospot64:amd64`
 
 For a pinned version use `standalone-2.99.77-arm64` (or `-arm32`, `-amd64`).
-The multi-arch `latest` and `standalone-*` tags are intended for Docker and
-containerd hosts.
 
 ## What the script configures
 
