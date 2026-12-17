@@ -4,9 +4,8 @@
 # and linux/arm/v7 (ARM32 RouterOS).
 # Build one architecture at a time with --platform; no multi-arch manifest is published.
 
-ARG TARGETARCH=amd64
 FROM --platform=$BUILDPLATFORM golang:1.27.4-alpine AS build
-ARG TARGETOS=linux
+ARG TARGETOS
 ARG TARGETARCH
 ARG TARGETVARIANT
 ARG VERSION=dev
