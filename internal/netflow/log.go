@@ -279,6 +279,17 @@ func (l *Log) top(ctx context.Context, where string, args []any, expr string) []
 // identity and phone to write into the CSV.
 type RowResolver func(Entry) (userID, username, mac, phone string)
 
+func sanitizeCSVCell(v string) string {
+	if v == "" {
+		return v
+	}
+	switch v[0] {
+	case '=', '+', '-', '@', '\t', '\r':
+		return "'" + v
+	}
+	return v
+}
+
 // ExportCSV writes all matching records as semicolon-separated CSV. A
 // semicolon opens correctly in Russian Excel.
 func (l *Log) ExportCSV(ctx context.Context, f Filter, w io.Writer, resolve RowResolver) (int64, error) {
@@ -318,13 +329,14 @@ func (l *Log) ExportCSV(ctx context.Context, f Filter, w io.Writer, resolve RowR
 			e.UserID, e.Username, e.MAC = uid, uname, mac
 			phoneText = phone
 		}
-		if err := cw.Write([]string{
-			l.timeString(e.ReceivedAt), e.Username, phoneText, e.MAC,
-			e.SrcAddr, e.DstAddr, strconv.Itoa(e.SrcPort), strconv.Itoa(e.DstPort),
+		row := []string{
+			l.timeString(e.ReceivedAt), sanitizeCSVCell(e.Username), sanitizeCSVCell(phoneText), sanitizeCSVCell(e.MAC),
+			sanitizeCSVCell(e.SrcAddr), sanitizeCSVCell(e.DstAddr), strconv.Itoa(e.SrcPort), strconv.Itoa(e.DstPort),
 			strconv.Itoa(e.Protocol), strconv.FormatInt(e.Packets, 10), strconv.FormatInt(e.Octets, 10),
-			strconv.Itoa(e.InputIf), strconv.Itoa(e.OutputIf), e.NextHop, strconv.Itoa(e.TCPFlags),
-			e.UserID, e.Exporter, l.timeString(e.FirstSeen), l.timeString(e.LastSeen),
-		}); err != nil {
+			strconv.Itoa(e.InputIf), strconv.Itoa(e.OutputIf), sanitizeCSVCell(e.NextHop), strconv.Itoa(e.TCPFlags),
+			sanitizeCSVCell(e.UserID), sanitizeCSVCell(e.Exporter), l.timeString(e.FirstSeen), l.timeString(e.LastSeen),
+		}
+		if err := cw.Write(row); err != nil {
 			return n, err
 		}
 		n++

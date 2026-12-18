@@ -1,6 +1,7 @@
 package web
 
 import (
+	"net/http"
 	"net/http/httptest"
 	"testing"
 
@@ -37,6 +38,43 @@ func TestRolePermissions(t *testing.T) {
 	}
 }
 
+func TestBackupRequiresSettingsEdit(t *testing.T) {
+	srv := &Server{}
+	viewer := store.AdminUser{Role: "viewer"}
+	operator := store.AdminUser{Role: "operator"}
+	owner := store.AdminUser{Role: "owner"}
+	admin := store.AdminUser{Role: "admin"}
+	for _, tc := range []struct {
+		method string
+		path   string
+	}{
+		{http.MethodPost, "/backup"},
+		{http.MethodPost, "/backup/ftp"},
+		{http.MethodGet, "/backup/download"},
+		{http.MethodPost, "/api/backup"},
+		{http.MethodGet, "/api/backup/download"},
+	} {
+		req := httptest.NewRequest(tc.method, tc.path, nil)
+		for _, role := range []store.AdminUser{viewer, operator} {
+			if srv.adminAllowed(role, req) {
+				t.Fatalf("%s must not access %s %s", role.Role, tc.method, tc.path)
+			}
+		}
+		for _, role := range []store.AdminUser{owner, admin} {
+			if !srv.adminAllowed(role, req) {
+				t.Fatalf("%s must keep access to %s %s", role.Role, tc.method, tc.path)
+			}
+		}
+	}
+	// Unknown paths fail closed for every role.
+	req := httptest.NewRequest(http.MethodGet, "/unknown", nil)
+	for _, role := range []store.AdminUser{viewer, operator, owner, admin} {
+		if srv.adminAllowed(role, req) {
+			t.Fatalf("%s must not access an unmapped admin path", role.Role)
+		}
+	}
+}
+
 func TestOperatorRestrictions(t *testing.T) {
 	operator := store.AdminUser{Role: "operator"}
 	if level := roleDefaultPermissions("operator")["sip"]; level != "" {
@@ -61,18 +99,23 @@ func TestOperatorRestrictions(t *testing.T) {
 
 func TestAdminSectionForPath(t *testing.T) {
 	cases := map[string]string{
-		"/":                 "dashboard",
-		"/users":            "users",
-		"/users/vip":        "users",
-		"/sessions":         "sessions",
-		"/api/sessions":     "sessions",
-		"/plans/save":       "plans",
-		"/api/plans":        "plans",
-		"/ads/save":         "ads",
-		"/settings":         "settings",
-		"/admins":           "admins",
-		"/hotspot-template": "hotspot",
-		"/codes":            "logs",
+		"/":                    "dashboard",
+		"/users":               "users",
+		"/users/vip":           "users",
+		"/sessions":            "sessions",
+		"/api/sessions":        "sessions",
+		"/plans/save":          "plans",
+		"/api/plans":           "plans",
+		"/ads/save":            "ads",
+		"/settings":            "settings",
+		"/admins":              "admins",
+		"/hotspot-template":    "hotspot",
+		"/codes":               "logs",
+		"/backup":              "settings",
+		"/backup/download":     "settings",
+		"/backup/ftp":          "settings",
+		"/api/backup":          "settings",
+		"/api/backup/download": "settings",
 	}
 	for path, want := range cases {
 		if got := adminSectionForPath(path); got != want {

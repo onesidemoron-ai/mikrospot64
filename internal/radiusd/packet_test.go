@@ -106,6 +106,37 @@ func TestVerifyRequestAuthenticator(t *testing.T) {
 	}
 }
 
+func TestMalformedMessageAuthenticatorRejected(t *testing.T) {
+	if VerifyMessageAuthenticator(nil, "secret") {
+		t.Fatal("empty packet accepted")
+	}
+	// Attribute 80 with a non-18-byte value must be rejected, not treated as
+	// an absent legacy attribute (which would bypass accounting auth).
+	p := &Packet{Code: CodeAccountingRequest, ID: 5}
+	p.AddString(AttrUserName, "guest")
+	p.Attrs = append(p.Attrs, Attr{Type: AttrMessageAuthenticator, Value: []byte{1, 2}})
+	raw := p.Encode()
+	if VerifyMessageAuthenticator(raw, "secret") {
+		t.Fatal("malformed Message-Authenticator accepted")
+	}
+	// Trailing bytes after the declared RADIUS length must not be treated as
+	// attributes by findAttr (otherwise a fake type-80 attribute could skip
+	// Request Authenticator verification).
+	clean := &Packet{Code: CodeAccountingRequest, ID: 7}
+	clean.AddString(AttrUserName, "guest")
+	cleanRaw := clean.Encode()
+	withTrailing := append(append([]byte{}, cleanRaw...), AttrMessageAuthenticator, 18, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+	if got := findAttr(withTrailing, AttrMessageAuthenticator); got >= 0 {
+		t.Fatalf("findAttr found trailing attribute at %d", got)
+	}
+	// Absence remains valid for legacy packets.
+	legacy := &Packet{Code: CodeAccessRequest, ID: 6}
+	legacy.AddString(AttrUserName, "guest")
+	if !VerifyMessageAuthenticator(legacy.Encode(), "secret") {
+		t.Fatal("legacy packet without Message-Authenticator rejected")
+	}
+}
+
 func TestNormalizeNASIP(t *testing.T) {
 	if got := normalizeNASIP("195.2.84.185"); got != "195.2.84.185" {
 		t.Fatalf("text NAS IP = %q", got)

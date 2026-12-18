@@ -2,6 +2,7 @@ package web
 
 import (
 	"context"
+	"encoding/csv"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -380,8 +381,48 @@ func (s *Server) adminClickHouseExport(w http.ResponseWriter, r *http.Request) {
 	name := "clickhouse-" + time.Now().Format("20060102-1504") + ".csv"
 	w.Header().Set("Content-Type", "text/csv; charset=utf-8")
 	w.Header().Set("Content-Disposition", `attachment; filename="`+name+`"`)
-	_, _ = io.Copy(w, resp.Body)
+	if err := sanitizeCSVStream(w, resp.Body); err != nil {
+		s.log.Warn("clickhouse export", "err", err)
+		return
+	}
 	s.audit(r, "clickhouse.export", ch.table)
+}
+
+func sanitizeCSVCell(v string) string {
+	if v == "" {
+		return v
+	}
+	switch v[0] {
+	case '=', '+', '-', '@', '\t', '\r':
+		return "'" + v
+	}
+	return v
+}
+
+// sanitizeCSVStream re-writes a CSV export with dangerous spreadsheet formula
+// prefixes neutralized.
+func sanitizeCSVStream(dst io.Writer, src io.Reader) error {
+	cr := csv.NewReader(src)
+	cr.FieldsPerRecord = -1
+	cr.LazyQuotes = true
+	cw := csv.NewWriter(dst)
+	for {
+		rec, err := cr.Read()
+		if err == io.EOF {
+			break
+		}
+		if err != nil {
+			return err
+		}
+		for i := range rec {
+			rec[i] = sanitizeCSVCell(rec[i])
+		}
+		if err := cw.Write(rec); err != nil {
+			return err
+		}
+	}
+	cw.Flush()
+	return cw.Error()
 }
 
 // applyClickHouseLogTTL sets the retention period on the exported auth and

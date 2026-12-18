@@ -42,12 +42,12 @@
           <td>{{.InputOctets | bytes}}</td>
           <td>{{.OutputOctets | bytes}}</td>
           <td class="actions">
-            <form method="post" action="/sessions/disconnect" class="inline" onsubmit="return confirm('Отключить сессию? Портал запомнит пользователя и тариф.')">
+            <form method="post" action="/sessions/disconnect" class="inline" data-confirm="Отключить сессию? Портал запомнит пользователя и тариф.">
               <input type="hidden" name="csrf" value="{{$.CSRF}}">
               <input type="hidden" name="acct_session_id" value="{{.AcctSessionID}}">
               <button class="btn small danger" type="submit">Отключить</button>
             </form>
-            <form method="post" action="/sessions/reset-auth" class="inline" onsubmit="return confirm('Сбросить авторизацию? При следующем входе потребуется телефон, купон или ваучер.')">
+            <form method="post" action="/sessions/reset-auth" class="inline" data-confirm="Сбросить авторизацию? При следующем входе потребуется телефон, купон или ваучер.">
               <input type="hidden" name="csrf" value="{{$.CSRF}}">
               <input type="hidden" name="acct_session_id" value="{{.AcctSessionID}}">
               <button class="btn small ghost" type="submit">Сбросить авторизацию</button>

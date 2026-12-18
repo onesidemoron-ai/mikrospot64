@@ -99,7 +99,7 @@
               <input type="hidden" name="id" value="{{.ID}}">
               <button class="btn small" type="submit">Тест REGISTER</button>
             </form>{{end}}
-            <form method="post" action="/sip/delete" class="inline" onsubmit="return confirm('Удалить транк?')">
+            <form method="post" action="/sip/delete" class="inline" data-confirm="Удалить транк?">
               <input type="hidden" name="csrf" value="{{$.CSRF}}">
               <input type="hidden" name="id" value="{{.ID}}">
               <button class="btn small danger" type="submit">Удалить</button>

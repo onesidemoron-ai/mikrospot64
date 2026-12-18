@@ -127,7 +127,7 @@ NETFLOW_EXPORT_PASSWORD=пароль</code></pre>
     </p>
     {{else}}<p class="muted">Записей за выбранный период нет.</p>{{end}}
   </section>
-  <script>
+  <script nonce="{{.Nonce}}">
   (function () {
     var form = document.querySelector('form[action="/netflow"]');
     Array.prototype.forEach.call(document.querySelectorAll('[data-nf]'), function (el) {

@@ -85,7 +85,8 @@ func Run(st *store.Store, cfg *config.Config, log *slog.Logger) error {
 	if err != nil {
 		return err
 	}
-	if err := ftp.Upload(host, port, user, pass, dir, local, keep); err != nil {
+	useTLS := st.GetSetting(model.SettingBackupFTPTLS) != "false"
+	if err := ftp.Upload(host, port, user, pass, dir, local, keep, useTLS); err != nil {
 		return err
 	}
 	_ = st.SetSetting(model.SettingBackupFTPLastAt, strconv.FormatInt(store.Now(), 10))

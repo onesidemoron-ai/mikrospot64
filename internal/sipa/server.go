@@ -41,6 +41,8 @@ type Server struct {
 
 	regMu      sync.Mutex
 	regPending map[string]chan *Message
+	sem        chan struct{}
+	connSem    chan struct{}
 	closeOnce  sync.Once
 }
 
@@ -60,6 +62,8 @@ func New(st *store.Store, cfg *config.Config, authSvc *auth.Service, log *slog.L
 		regCancels: map[string]context.CancelFunc{},
 		dedup:      map[string]dedupEntry{},
 		regPending: map[string]chan *Message{},
+		sem:        make(chan struct{}, 512),
+		connSem:    make(chan struct{}, 128),
 	}
 }
 
@@ -168,9 +172,21 @@ func (s *Server) serveUDP(ctx context.Context) {
 			}
 			continue
 		}
-		go s.handle(raw, addr.IP.String(), func(resp []byte) {
+		go s.handleBounded(raw, addr.IP.String(), func(resp []byte) {
 			_, _ = s.udp.WriteToUDP(resp, addr)
 		})
+	}
+}
+
+func (s *Server) handleBounded(raw []byte, remoteIP string, respond func([]byte)) {
+	select {
+	case s.sem <- struct{}{}:
+		go func() {
+			defer func() { <-s.sem }()
+			s.handle(raw, remoteIP, respond)
+		}()
+	default:
+		// Drop under flood instead of spawning unbounded goroutines.
 	}
 }
 
@@ -185,7 +201,16 @@ func (s *Server) serveTCP(ctx context.Context) {
 				continue
 			}
 		}
-		go s.handleTCPConn(ctx, conn)
+		select {
+		case s.connSem <- struct{}{}:
+		default:
+			_ = conn.Close()
+			continue
+		}
+		go func() {
+			defer func() { <-s.connSem }()
+			s.handleTCPConn(ctx, conn)
+		}()
 	}
 }
 
@@ -199,7 +224,7 @@ func (s *Server) handleTCPConn(ctx context.Context, conn net.Conn) {
 		if err != nil {
 			return
 		}
-		go s.handle(raw, remote, func(resp []byte) {
+		s.handleBounded(raw, remote, func(resp []byte) {
 			_, _ = conn.Write(resp)
 		})
 		_ = msg
@@ -436,33 +461,31 @@ func (s *Server) selectTrunk(msg *Message, remoteIP string) (model.SIPTrunk, boo
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	to := phone.Digits(msg.ToNumber())
+	if to == "" {
+		return model.SIPTrunk{}, false
+	}
 	for _, trunk := range s.trunks {
 		for _, n := range []string{trunk.Phone, trunk.DID, trunk.Username} {
-			if strings.TrimSpace(n) != "" && phone.Digits(n) == to {
+			if strings.TrimSpace(n) != "" && phone.Digits(n) == to && allowedSource(trunk, remoteIP) {
 				return trunk, true
 			}
 		}
-	}
-	for _, trunk := range s.trunks {
-		if allowedSource(trunk, remoteIP) {
-			return trunk, true
-		}
-	}
-	if len(s.trunks) > 0 {
-		return s.trunks[0], true
 	}
 	return model.SIPTrunk{}, false
 }
 
 func allowedSource(trunk model.SIPTrunk, remoteIP string) bool {
-	if strings.TrimSpace(trunk.AllowedCIDR) == "" {
-		return true
+	// Fail closed: an unconfigured allowlist must not accept calls from the
+	// whole internet, otherwise Caller-ID can be spoofed by anyone.
+	raw := strings.TrimSpace(trunk.AllowedCIDR)
+	if raw == "" {
+		return false
 	}
 	ip := net.ParseIP(remoteIP)
 	if ip == nil {
 		return false
 	}
-	for _, item := range strings.Split(trunk.AllowedCIDR, ",") {
+	for _, item := range strings.Split(raw, ",") {
 		item = strings.TrimSpace(item)
 		if item == "" {
 			continue

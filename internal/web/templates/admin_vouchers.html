@@ -50,7 +50,7 @@
           <td class="actions">
             <a class="btn small ghost" href="/vouchers/print?id={{.ID}}">Печать</a>
             {{if eq .Status "active"}}
-            <form method="post" action="/vouchers/revoke" class="inline" onsubmit="return confirm('Отозвать ваучер?')">
+            <form method="post" action="/vouchers/revoke" class="inline" data-confirm="Отозвать ваучер?">
               <input type="hidden" name="csrf" value="{{$.CSRF}}">
               <input type="hidden" name="id" value="{{.ID}}">
               <button class="btn small danger" type="submit">Отозвать</button>

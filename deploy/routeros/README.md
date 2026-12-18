@@ -59,14 +59,14 @@ Admin: `http://<lanIP>:8081/`
 
 ## Docker Hub
 
-The image is available as a multi-arch `latest` / `standalone-2.99.77` tag or
+The image is available as a multi-arch `latest` / `standalone-2.99.78` tag or
 as architecture-specific tags:
 
 - ARM64: `onesidemoron/mikrospot64:arm64`
 - ARM32: `onesidemoron/mikrospot64:arm32`
 - amd64/CHR: `onesidemoron/mikrospot64:amd64`
 
-For a pinned version use `standalone-2.99.77-arm64` (or `-arm32`, `-amd64`).
+For a pinned version use `standalone-2.99.78-arm64` (or `-arm32`, `-amd64`).
 
 ## What the script configures
 

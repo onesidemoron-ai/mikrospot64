@@ -24,7 +24,7 @@
     <p>Для авторизации нужен настоящий MAC-адрес устройства. Сейчас Wi-Fi использует случайный (приватный) MAC.</p>
     <div id="mac-help"></div>
     <p class="muted">После отключения забудьте эту Wi-Fi сеть и подключитесь заново.</p>
-    <button class="btn primary" type="button" onclick="location.reload()">Я отключил MAC — обновить</button>
+    <button class="btn primary" type="button" data-reload="1">Я отключил MAC — обновить</button>
   </section>
 
   <div id="portal-main">
@@ -120,6 +120,14 @@
           <input id="coupon-code-main" placeholder="XXX-XXX-XXX">
           <button id="coupon-main-btn" class="btn" type="button">Применить купон</button>
         </div>
+        <label class="check">
+          <input id="coupon-age18" type="checkbox" required>
+          <span>{{.AgeConfirmText}}</span>
+        </label>
+        <label class="check">
+          <input id="coupon-consent" type="checkbox" required>
+          <span>{{.DataConsentText}}</span>
+        </label>
         <p id="coupon-main-msg" class="muted"></p>
       </div>
       <div class="ads" id="ads-top"></div>
@@ -200,7 +208,7 @@
     <button id="coupon-success-go" class="btn primary btn-lg btn-block coupon-go" type="button">Перейти в интернет</button>
   </section>
 </main>
-<script>
+<script nonce="{{.Nonce}}">
 (function () {
   var state = { method: '{{.DefaultMethod}}', id: null, timer: null, deadline: 0, tick: null, ctx: null, pendingGrant: null, adDue: false, ended: false, device: false, reuseTimer: 0, adTimer: 0, sessionTimer: 0, token: '', couponView: false, couponResp: null };
   var tokenKey = 'hs_portal_token';
@@ -216,16 +224,14 @@
     try { sessionStorage.removeItem(tokenKey); } catch (e) {}
   }
   var qs = new URLSearchParams(location.search);
-  var linkLogin = qs.get('link-login-only') || qs.get('link_login_only') || qs.get('link-login') || '';
-  var storedLinkLogin = '';
-  try { storedLinkLogin = localStorage.getItem('hs_link_login') || ''; } catch (e) {}
-  if (linkLogin && /^https?:\/\//i.test(linkLogin)) {
-    try { localStorage.setItem('hs_link_login', linkLogin); } catch (e) {}
-  }
-  var configuredLinkLogin = document.getElementById('hs-login-url') ? document.getElementById('hs-login-url').value.trim() : '';
   var dst = qs.get('dst') || '';
   var macParam = qs.get('mac') || '';
   var ipParam = qs.get('ip') || '';
+  var configuredLinkLogin = document.getElementById('hs-login-url') ? document.getElementById('hs-login-url').value.trim() : '';
+  // The login URL comes only from the server-rendered, validated value.
+  // Query parameters and localStorage must never control the form action.
+  var linkLogin = configuredLinkLogin;
+  var fromHotspot = !!(macParam || qs.get('link-login-only') || qs.get('link_login_only') || qs.get('link-login'));
   var blockRandom = {{.BlockRandomMAC}};
 
   function macVerdict(mac) {
@@ -262,7 +268,7 @@
     // Only enforce the MAC check when the page was opened from HotSpot. A
     // direct visit has no MAC in the URL and must still show the coupon
     // and voucher forms.
-    if (!macParam && !linkLogin) return;
+    if (!fromHotspot) return;
     var v = macVerdict(macParam);
     var bad = !macParam || !v.valid || v.random;
     if (!bad) return;
@@ -374,7 +380,7 @@
   function apiRaw(path, opts) {
     opts = opts || {};
     opts.credentials = 'same-origin';
-    var headers = {};
+    var headers = { 'X-Portal-Fetch': '1' };
     if (opts.headers) {
       Object.keys(opts.headers).forEach(function (k) { headers[k] = opts.headers[k]; });
     }
@@ -418,7 +424,7 @@
   }
 
   function hotspotLink() {
-    var v = String(linkLogin || storedLinkLogin || configuredLinkLogin || '').trim();
+    var v = String(configuredLinkLogin || '').trim();
     if (!/^https?:\/\//i.test(v)) return '';
     return v;
   }
@@ -514,16 +520,35 @@
     if (j.grant) success(j.grant, j.redirect_url);
   }
 
+  function safeHTTPURL(v) {
+    v = String(v || '').trim();
+    return /^https?:\/\//i.test(v) ? v : '';
+  }
+  function buildAdNode(a) {
+    var d = document.createElement('a');
+    d.className = 'ad';
+    d.href = a.id ? ('/api/v1/ads/click/' + encodeURIComponent(a.id)) : (safeHTTPURL(a.target_url) || '#');
+    d.target = '_blank';
+    d.rel = 'noopener';
+    if (safeHTTPURL(a.image_url)) {
+      var img = document.createElement('img');
+      img.src = safeHTTPURL(a.image_url);
+      img.alt = '';
+      d.appendChild(img);
+    }
+    var b = document.createElement('b');
+    b.textContent = a.title || '';
+    d.appendChild(b);
+    var s = document.createElement('span');
+    s.textContent = a.text || '';
+    d.appendChild(s);
+    return d;
+  }
+
   function renderAdList(list, el) {
     el.innerHTML = '';
-    list.forEach(function (a) {
-      var d = document.createElement('a');
-      d.className = 'ad';
-      d.href = a.id ? ('/api/v1/ads/click/' + a.id) : (a.target_url || '#');
-      d.target = '_blank'; d.rel = 'noopener';
-      d.innerHTML = (a.image_url ? '<img src="' + a.image_url + '" alt="">' : '') +
-        '<b>' + (a.title || '') + '</b><span>' + (a.text || '') + '</span>';
-      el.appendChild(d);
+    (list || []).forEach(function (a) {
+      el.appendChild(buildAdNode(a));
     });
   }
 
@@ -571,7 +596,8 @@
   }
 
   function poll(id) {
-    fetch('/api/v1/auth/status/' + encodeURIComponent(id), { credentials: 'same-origin', headers: tokenHeaders() })
+    var statusURL = '/api/v1/auth/status/' + encodeURIComponent(id) + (macParam ? '?mac=' + encodeURIComponent(macParam) : '');
+    fetch(statusURL, { credentials: 'same-origin', headers: tokenHeaders() })
       .then(function (r) { return r.json(); })
       .then(function (j) {
         rememberToken(j);
@@ -729,11 +755,7 @@
       state.ctx = ctx;
       function ads(slot, el) {
         (slot || []).forEach(function (a) {
-          var d = document.createElement('a');
-          d.className = 'ad'; d.href = a.id ? ('/api/v1/ads/click/' + a.id) : (a.target_url || '#'); d.target = '_blank'; d.rel = 'noopener';
-          d.innerHTML = '<b>' + (a.title || '') + '</b><span>' + (a.text || '') + '</span>' +
-            (a.image_url ? '<img src="' + a.image_url + '" alt="" loading="lazy">' : '');
-          el.appendChild(d);
+          el.appendChild(buildAdNode(a));
         });
       }
       ads(ctx.ads_top, $('ads-top')); ads(ctx.ads_bottom, $('ads-bottom'));
@@ -786,7 +808,12 @@
     box.innerHTML = '';
     rows.forEach(function (r) {
       var d = document.createElement('div');
-      d.innerHTML = '<span>' + r[0] + '</span><b>' + r[1] + '</b>';
+      var k = document.createElement('span');
+      k.textContent = r[0];
+      var v = document.createElement('b');
+      v.textContent = r[1];
+      d.appendChild(k);
+      d.appendChild(v);
       box.appendChild(d);
     });
   }
@@ -944,7 +971,16 @@
         $('hero-title').textContent = 'Ваша сессия';
         $('hero-lead').textContent = 'Доступ активен. Ниже — остаток времени и трафика.';
         var kv = $('session-info'); kv.innerHTML = '';
-        function add(k, v) { var d = document.createElement('div'); d.innerHTML = '<span>' + k + '</span><b>' + v + '</b>'; kv.appendChild(d); }
+        function add(k, v) {
+          var d = document.createElement('div');
+          var span = document.createElement('span');
+          span.textContent = k;
+          var b = document.createElement('b');
+          b.textContent = v;
+          d.appendChild(span);
+          d.appendChild(b);
+          kv.appendChild(d);
+        }
         add('Логин', g.username || '—');
         add('Тариф', s.plan_name || '—');
         add('До лимита', planLimitText(s.traffic_bytes, s.plan_speed_down_kbps || s.speed_down_kbps, 'без лимита'));
@@ -985,9 +1021,11 @@
   $('coupon-main-btn').addEventListener('click', function () {
     var phone = $('phone').value.trim();
     var code = $('coupon-code-main').value.trim();
+    if (!$('coupon-age18').checked) { $('coupon-main-msg').textContent = 'Подтвердите, что вам 18 лет.'; return; }
+    if (!$('coupon-consent').checked) { $('coupon-main-msg').textContent = 'Подтвердите согласие на сбор и хранение данных.'; return; }
     if (!phone) { $('coupon-main-msg').textContent = 'Сначала введите номер телефона.'; return; }
     if (!code) { $('coupon-main-msg').textContent = 'Введите код купона.'; return; }
-    api('/api/v1/coupon/redeem-phone', { phone: phone, code: code, mac: macParam })
+    api('/api/v1/coupon/redeem-phone', { phone: phone, code: code, mac: macParam, age18: true, consent: true })
       .then(function (j) {
         showCouponSuccess(j);
       })

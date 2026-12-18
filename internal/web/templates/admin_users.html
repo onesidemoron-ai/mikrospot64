@@ -65,12 +65,12 @@
           <td class="actions">
             <a class="btn small ghost" href="/users/diagnostics?user_id={{.ID}}">Диагностика</a>
             {{if allow $.Perms "logs"}}<a class="btn small ghost" href="/logs?user_id={{.ID}}">Логи</a>{{end}}
-            <form method="post" action="/users/reset-auth" class="inline" onsubmit="return confirm('Сбросить авторизацию пользователя? Ему придётся войти заново.')">
+            <form method="post" action="/users/reset-auth" class="inline" data-confirm="Сбросить авторизацию пользователя? Ему придётся войти заново.">
               <input type="hidden" name="csrf" value="{{$.CSRF}}">
               <input type="hidden" name="user_id" value="{{.ID}}">
               <button class="btn small ghost" type="submit">Сбросить авторизацию</button>
             </form>
-            <form method="post" action="/users/reset-quota" class="inline" onsubmit="return confirm('Обнулить лимиты текущего тарифа?')">
+            <form method="post" action="/users/reset-quota" class="inline" data-confirm="Обнулить лимиты текущего тарифа?">
               <input type="hidden" name="csrf" value="{{$.CSRF}}">
               <input type="hidden" name="user_id" value="{{.ID}}">
               <input type="hidden" name="plan_id" value="">
@@ -151,13 +151,13 @@
                 {{if eq .Status "blocked"}}Разблокировать{{else}}Заблокировать{{end}}
               </button>
             </form>
-            <form method="post" action="/users/revoke" class="inline" onsubmit="return confirm('Отозвать текущий тариф, купоны и доступ пользователя?')">
+            <form method="post" action="/users/revoke" class="inline" data-confirm="Отозвать текущий тариф, купоны и доступ пользователя?">
               <input type="hidden" name="csrf" value="{{$.CSRF}}">
               <input type="hidden" name="user_id" value="{{.ID}}">
               <button class="btn small danger" type="submit">Отозвать доступ</button>
             </form>
             {{if not $.IsOperator}}
-            <form method="post" action="/users/delete" class="inline" onsubmit="return confirm('Удалить пользователя и все его данные?')">
+            <form method="post" action="/users/delete" class="inline" data-confirm="Удалить пользователя и все его данные?">
               <input type="hidden" name="csrf" value="{{$.CSRF}}">
               <input type="hidden" name="user_id" value="{{.ID}}">
               <button class="btn small danger" type="submit">Удалить</button>

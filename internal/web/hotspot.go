@@ -581,7 +581,7 @@ func (s *Server) renderRouterOSStatus(portalURL string, dispatch template.HTML) 
       link.href = base + "/api/v1/ads/click/" + encodeURIComponent(a.id);
       link.target = "_blank";
       link.rel = "noopener";
-      if (a.image_url) {
+      if (/^https?:\/\//i.test(String(a.image_url || ''))) {
         var img = document.createElement("img");
         img.src = a.image_url;
         img.alt = "";

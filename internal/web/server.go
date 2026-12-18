@@ -13,6 +13,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"sync"
@@ -68,6 +69,14 @@ type Server struct {
 
 	loginMu    sync.Mutex
 	loginTries map[string][]int64
+
+	trustedProxies []*net.IPNet
+
+	limitMu sync.Mutex
+	limits  map[string][]int64
+
+	adViewMu sync.Mutex
+	adViews  map[string]int64
 }
 
 // New builds the web server. Templates are parsed eagerly so a broken asset
@@ -80,6 +89,25 @@ func New(st *store.Store, cfg *config.Config, authSvc *auth.Service, log *slog.L
 		log:        log,
 		portalKey:  []byte(security.HMAC(cfg.MasterKey, "portal-cookie-v1")),
 		loginTries: map[string][]int64{},
+		limits:     map[string][]int64{},
+		adViews:    map[string]int64{},
+	}
+	for _, raw := range cfg.TrustedProxies {
+		raw = strings.TrimSpace(raw)
+		if raw == "" {
+			continue
+		}
+		if ip := net.ParseIP(raw); ip != nil {
+			bits := 128
+			if ip.To4() != nil {
+				bits = 32
+			}
+			s.trustedProxies = append(s.trustedProxies, &net.IPNet{IP: ip, Mask: net.CIDRMask(bits, bits)})
+			continue
+		}
+		if _, network, err := net.ParseCIDR(raw); err == nil {
+			s.trustedProxies = append(s.trustedProxies, network)
+		}
 	}
 	pages, err := s.parseTemplates()
 	if err != nil {
@@ -277,21 +305,25 @@ func (s *Server) staticHandler() http.Handler {
 type ctxKey string
 
 const ctxRequestID ctxKey = "request_id"
+const ctxNonce ctxKey = "csp_nonce"
 const ctxAdmin ctxKey = "admin"
 const ctxAdminSession ctxKey = "admin_session"
 
 func (s *Server) middleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		requestID := security.RandomHex(8)
-		r = r.WithContext(context.WithValue(r.Context(), ctxRequestID, requestID))
+		nonce := security.RandomHex(16)
+		ctx := context.WithValue(r.Context(), ctxRequestID, requestID)
+		ctx = context.WithValue(ctx, ctxNonce, nonce)
+		r = r.WithContext(ctx)
 		w.Header().Set("X-Request-ID", requestID)
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("Referrer-Policy", "same-origin")
 		w.Header().Set("X-Frame-Options", "SAMEORIGIN")
 		if strings.HasPrefix(r.URL.Path, "/admin") || strings.HasPrefix(r.URL.Path, "/setup") || strings.HasPrefix(r.URL.Path, "/login") {
-			w.Header().Set("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; img-src 'self' data: https:; form-action 'self'")
+			w.Header().Set("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'nonce-"+nonce+"'; img-src 'self' data: https:; form-action 'self'; base-uri 'none'; object-src 'none'")
 		} else {
-			w.Header().Set("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self'; frame-ancestors 'self'")
+			w.Header().Set("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'nonce-"+nonce+"'; img-src 'self' data: https:; connect-src 'self'; frame-ancestors 'self'; base-uri 'none'; object-src 'none'")
 		}
 		defer func() {
 			if rec := recover(); rec != nil {
@@ -302,7 +334,7 @@ func (s *Server) middleware(next http.Handler) http.Handler {
 		start := time.Now()
 		next.ServeHTTP(w, r)
 		if s.cfg.LogLevel == "debug" {
-			s.log.Debug("http", "method", r.Method, "path", r.URL.Path, "ip", clientIP(r), "ms", time.Since(start).Milliseconds())
+			s.log.Debug("http", "method", r.Method, "path", r.URL.Path, "ip", s.clientIP(r), "ms", time.Since(start).Milliseconds())
 		}
 	})
 }
@@ -314,15 +346,106 @@ func requestID(r *http.Request) string {
 	return ""
 }
 
-func clientIP(r *http.Request) string {
-	if v := strings.TrimSpace(r.Header.Get("X-Real-IP")); v != "" {
-		return v
-	}
+func remoteHost(r *http.Request) string {
 	host, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil {
-		return r.RemoteAddr
+		return strings.TrimSpace(r.RemoteAddr)
 	}
 	return host
+}
+
+func (s *Server) isTrustedProxy(host string) bool {
+	ip := net.ParseIP(strings.TrimSpace(host))
+	if ip == nil {
+		return false
+	}
+	for _, network := range s.trustedProxies {
+		if network.Contains(ip) {
+			return true
+		}
+	}
+	return false
+}
+
+// clientIP returns the caller address. Proxy headers are trusted only when the
+// direct peer is listed in TRUSTED_PROXIES; otherwise they are ignored.
+func (s *Server) clientIP(r *http.Request) string {
+	peer := remoteHost(r)
+	if !s.isTrustedProxy(peer) {
+		return peer
+	}
+	if v := strings.TrimSpace(r.Header.Get("X-Real-IP")); v != "" {
+		if ip := net.ParseIP(v); ip != nil {
+			return ip.String()
+		}
+	}
+	if fwd := r.Header.Get("X-Forwarded-For"); fwd != "" {
+		for _, part := range strings.Split(fwd, ",") {
+			v := strings.TrimSpace(part)
+			if ip := net.ParseIP(v); ip != nil {
+				return ip.String()
+			}
+		}
+	}
+	return peer
+}
+
+// rateAllow is a small in-memory sliding-window limiter for public endpoints.
+func (s *Server) rateAllow(key string, max int, windowSec int64) bool {
+	if max <= 0 || windowSec <= 0 {
+		return true
+	}
+	now := store.Now()
+	cutoff := now - windowSec
+	s.limitMu.Lock()
+	defer s.limitMu.Unlock()
+	tries := s.limits[key]
+	kept := tries[:0]
+	for _, t := range tries {
+		if t > cutoff {
+			kept = append(kept, t)
+		}
+	}
+	if len(kept) >= max {
+		s.limits[key] = kept
+		return false
+	}
+	kept = append(kept, now)
+	s.limits[key] = kept
+	if len(s.limits) > 4096 {
+		for k, v := range s.limits {
+			if len(v) == 0 || v[len(v)-1] <= cutoff {
+				delete(s.limits, k)
+			}
+		}
+	}
+	return true
+}
+
+// recordAdView counts at most one view per ad/IP per 15 minutes to avoid
+// unauthenticated write amplification.
+func (s *Server) recordAdView(adID, ip string) {
+	if adID == "" {
+		return
+	}
+	now := store.Now()
+	key := adID + "|" + ip
+	s.adViewMu.Lock()
+	last := s.adViews[key]
+	if now-last < 900 {
+		s.adViewMu.Unlock()
+		return
+	}
+	s.adViews[key] = now
+	if len(s.adViews) > 8192 {
+		for k, ts := range s.adViews {
+			if now-ts >= 900 {
+				delete(s.adViews, k)
+			}
+		}
+	}
+	s.adViewMu.Unlock()
+	_ = s.store.IncrementAdView(adID)
 }
 
 func (s *Server) inc(name string) {
@@ -409,9 +532,6 @@ func (s *Server) grantFromRequest(r *http.Request) (model.Grant, bool) {
 	// Prefer the explicit token: it survives browsers that reject cookies.
 	token := strings.TrimSpace(r.Header.Get("X-Portal-Token"))
 	if token == "" {
-		token = strings.TrimSpace(r.URL.Query().Get("portal_token"))
-	}
-	if token == "" {
 		if cookie, err := r.Cookie("hs_portal"); err == nil {
 			token = cookie.Value
 		}
@@ -433,6 +553,9 @@ func (s *Server) grantFromRequest(r *http.Request) (model.Grant, bool) {
 	}
 	grant, err := s.store.GetGrant(parts[0])
 	if err != nil {
+		return model.Grant{}, false
+	}
+	if user, uerr := s.store.GetUser(grant.UserID); uerr != nil || user.Status != "active" {
 		return model.Grant{}, false
 	}
 	if reset := s.store.GetPortalReset(grant.UserID); reset > 0 && grant.CreatedAt < reset {
@@ -670,6 +793,21 @@ func (s *Server) loginAllowed(ip string) bool {
 	defer s.loginMu.Unlock()
 	now := store.Now()
 	cutoff := now - 900
+	if len(s.loginTries) > 1024 {
+		for k, list := range s.loginTries {
+			keep := list[:0]
+			for _, t := range list {
+				if t > cutoff {
+					keep = append(keep, t)
+				}
+			}
+			if len(keep) == 0 {
+				delete(s.loginTries, k)
+			} else {
+				s.loginTries[k] = keep
+			}
+		}
+	}
 	tries := s.loginTries[ip]
 	kept := tries[:0]
 	for _, t := range tries {
@@ -677,8 +815,16 @@ func (s *Server) loginAllowed(ip string) bool {
 			kept = append(kept, t)
 		}
 	}
-	s.loginTries[ip] = kept
-	return len(kept) < 12
+	if len(kept) >= 12 {
+		s.loginTries[ip] = kept
+		return false
+	}
+	if len(kept) == 0 {
+		delete(s.loginTries, ip)
+	} else {
+		s.loginTries[ip] = kept
+	}
+	return true
 }
 
 func (s *Server) loginFailed(ip string) {
@@ -711,10 +857,16 @@ func (s *Server) baseData(r *http.Request) map[string]any {
 		icon = "M"
 	}
 	data := map[string]any{
-		"Title":      site,
-		"SiteName":   site,
-		"BrandName":  brand,
-		"BrandIcon":  icon,
+		"Title":     site,
+		"SiteName":  site,
+		"BrandName": brand,
+		"BrandIcon": icon,
+		"Nonce": func() string {
+			if v, ok := r.Context().Value(ctxNonce).(string); ok && v != "" {
+				return v
+			}
+			return security.RandomHex(16)
+		}(),
 		"RequestID":  requestID(r),
 		"Year":       time.Now().Year(),
 		"Path":       r.URL.Path,
@@ -786,25 +938,86 @@ func (s *Server) hotspotLoginURL() string {
 	return strings.TrimSpace(s.store.GetSetting(model.SettingHotspotLoginURL))
 }
 
+func normalizedURLPort(u *url.URL) string {
+	if u == nil {
+		return ""
+	}
+	if p := u.Port(); p != "" {
+		return p
+	}
+	if strings.EqualFold(u.Scheme, "https") {
+		return "443"
+	}
+	return "80"
+}
+
+func sameURLOrigin(a, b *url.URL) bool {
+	if a == nil || b == nil || a.Hostname() == "" || b.Hostname() == "" {
+		return false
+	}
+	return strings.EqualFold(a.Scheme, b.Scheme) &&
+		strings.EqualFold(a.Hostname(), b.Hostname()) &&
+		normalizedURLPort(a) == normalizedURLPort(b)
+}
+
+// trustedHotspotLoginURL accepts a RouterOS-supplied login URL only when its
+// origin matches the configured HotSpot URL, a configured NAS, or the client's
+// private /24 gateway. This prevents form-action hijacking to an attacker host.
+func (s *Server) trustedHotspotLoginURL(raw, clientIP string) bool {
+	u, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil || u.Host == "" || (!strings.EqualFold(u.Scheme, "http") && !strings.EqualFold(u.Scheme, "https")) {
+		return false
+	}
+	host := strings.ToLower(u.Hostname())
+	if host == "" {
+		return false
+	}
+	if cfg := s.hotspotLoginURL(); cfg != "" {
+		if cu, err := url.Parse(cfg); err == nil && sameURLOrigin(cu, u) {
+			return true
+		}
+	}
+	if nasList, err := s.store.ListNAS(false); err == nil {
+		for _, n := range nasList {
+			if gw := strings.TrimSpace(n.GatewayIP); gw != "" && strings.EqualFold(gw, host) {
+				if nu, err := url.Parse(strings.TrimSpace(n.LoginURL)); err == nil && nu.Host != "" && sameURLOrigin(nu, u) {
+					return true
+				}
+				// The gateway IP itself is a trusted origin for the login form.
+				if nu, err := url.Parse("http://" + gw + "/login"); err == nil && sameURLOrigin(nu, u) {
+					return true
+				}
+			}
+			if nu, err := url.Parse(strings.TrimSpace(n.LoginURL)); err == nil && sameURLOrigin(nu, u) {
+				return true
+			}
+		}
+	}
+	if ip := net.ParseIP(strings.TrimSpace(clientIP)).To4(); ip != nil && ip.IsPrivate() {
+		gw := net.IPv4(ip[0], ip[1], ip[2], 1).String()
+		if strings.EqualFold(host, gw) {
+			if gu, err := url.Parse("http://" + gw + "/login"); err == nil && sameURLOrigin(gu, u) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // hotspotLoginURLFor returns the configured HotSpot login URL. When it is not
 // configured and the request comes from a private client address, assume the
 // usual MikroTik /24 gateway .1. This lets a directly opened portal submit the
 // credentials to the HotSpot instead of only showing them as text.
 func (s *Server) hotspotLoginURLFor(r *http.Request) string {
-	// The login page generated by RouterOS passes the exact login URL. It is
-	// the only value that is always correct for every branch and port.
-	if v := strings.TrimSpace(r.URL.Query().Get("link-login-only")); isHTTPURL(v) {
-		return v
-	}
-	// The HotSpot login page passes the client address in ?ip=. A reverse
-	// proxy may pass it in X-Real-IP. Only a private client address is used:
-	// a public address must never become a form target for guest credentials.
+	// The HotSpot login page passes the client address in ?ip=.
 	ipText := strings.TrimSpace(r.URL.Query().Get("ip"))
 	if ipText == "" {
-		ipText = strings.TrimSpace(r.Header.Get("X-Real-IP"))
+		ipText = s.clientIP(r)
 	}
-	if ipText == "" {
-		ipText = remoteIP(r)
+	// The login page generated by RouterOS passes the exact login URL, but it
+	// must point at a trusted HotSpot/NAS origin, never at an arbitrary host.
+	if v := strings.TrimSpace(r.URL.Query().Get("link-login-only")); isHTTPURL(v) && s.trustedHotspotLoginURL(v, s.clientIP(r)) {
+		return v
 	}
 	if ipText != "" {
 		if n, ok := s.store.FindNASByClientIP(ipText); ok {
@@ -831,9 +1044,29 @@ func (s *Server) hotspotLoginURLFor(r *http.Request) string {
 	return "http://" + net.IPv4(ip[0], ip[1], ip[2], 1).String() + "/login"
 }
 
+func sameOriginRequest(r *http.Request) bool {
+	origin := strings.TrimSpace(r.Header.Get("Origin"))
+	if origin == "" {
+		origin = strings.TrimSpace(r.Header.Get("Referer"))
+	}
+	if origin == "" {
+		return true
+	}
+	u, err := url.Parse(origin)
+	if err != nil {
+		return false
+	}
+	return strings.EqualFold(u.Host, r.Host)
+}
+
 func isHTTPURL(v string) bool {
-	v = strings.ToLower(strings.TrimSpace(v))
-	return strings.HasPrefix(v, "http://") || strings.HasPrefix(v, "https://")
+	v = strings.TrimSpace(v)
+	lower := strings.ToLower(v)
+	if !strings.HasPrefix(lower, "http://") && !strings.HasPrefix(lower, "https://") {
+		return false
+	}
+	target, err := url.Parse(v)
+	return err == nil && target.Host != ""
 }
 
 func (s *Server) sipNumber() string {

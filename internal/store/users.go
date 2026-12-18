@@ -1,8 +1,6 @@
 package store
 
 import (
-	"database/sql"
-
 	"hotspot/internal/model"
 	"hotspot/internal/security"
 )
@@ -67,17 +65,6 @@ func (s *Store) GetUser(id string) (model.User, error) {
 // GetUserByPhoneHMAC looks up a phone user.
 func (s *Store) GetUserByPhoneHMAC(hmac string) (model.User, error) {
 	return scanUser(s.db.QueryRow(`SELECT `+userColumns+` FROM users WHERE phone_hmac = ?`, hmac))
-}
-
-// GetUserByLastMAC finds the most recent active user seen on a device MAC.
-func (s *Store) GetUserByLastMAC(mac string) (model.User, error) {
-	mac = security.NormalizeMAC(mac)
-	if mac == "" {
-		return model.User{}, sql.ErrNoRows
-	}
-	return scanUser(s.db.QueryRow(`SELECT `+userColumns+` FROM users
-		WHERE last_mac = ? AND status = 'active'
-		ORDER BY created_at DESC LIMIT 1`, mac))
 }
 
 // GetUserByLogin looks up a login (voucher/guest) user.

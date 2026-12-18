@@ -3,6 +3,7 @@ package ftp
 
 import (
 	"bufio"
+	"crypto/tls"
 	"fmt"
 	"io"
 	"net"
@@ -15,14 +16,17 @@ import (
 )
 
 type client struct {
-	conn net.Conn
-	r    *bufio.Reader
-	host string
+	conn      net.Conn
+	r         *bufio.Reader
+	host      string
+	useTLS    bool
+	tlsConfig *tls.Config
 }
 
 // Upload stores localPath in the remote directory and optionally keeps only
-// the newest keep auth-*.db files.
-func Upload(host string, port int, user, pass, dir, localPath string, keep int) error {
+// the newest keep auth-*.db files. TLS is mandatory unless useTLS is false;
+// explicit FTPS (AUTH TLS + PROT P) is used.
+func Upload(host string, port int, user, pass, dir, localPath string, keep int, useTLS bool) error {
 	host = strings.TrimSpace(host)
 	if host == "" {
 		return fmt.Errorf("FTP host is empty")
@@ -35,11 +39,30 @@ func Upload(host string, port int, user, pass, dir, localPath string, keep int) 
 		return err
 	}
 	_ = conn.SetDeadline(time.Now().Add(10 * time.Minute))
-	c := &client{conn: conn, r: bufio.NewReader(conn), host: host}
+	c := &client{conn: conn, r: bufio.NewReader(conn), host: host, useTLS: useTLS}
 	defer c.conn.Close()
 
 	if _, err := c.expect(220); err != nil {
 		return err
+	}
+	if useTLS {
+		c.tlsConfig = &tls.Config{ServerName: host, MinVersion: tls.VersionTLS12}
+		if _, err := c.cmd("AUTH TLS", 234); err != nil {
+			return fmt.Errorf("FTP server does not support TLS (FTPS): %w", err)
+		}
+		tc := tls.Client(conn, c.tlsConfig)
+		_ = tc.SetDeadline(time.Now().Add(10 * time.Minute))
+		if err := tc.Handshake(); err != nil {
+			return fmt.Errorf("FTP TLS handshake: %w", err)
+		}
+		c.conn = tc
+		c.r = bufio.NewReader(tc)
+		if _, err := c.cmd("PBSZ 0", 200); err != nil {
+			return err
+		}
+		if _, err := c.cmd("PROT P", 200); err != nil {
+			return err
+		}
 	}
 	if strings.TrimSpace(user) == "" {
 		user = "anonymous"
@@ -204,6 +227,19 @@ func (c *client) dialData(host string, port int) (net.Conn, error) {
 	return conn, nil
 }
 
+func (c *client) wrapData(conn net.Conn) (net.Conn, error) {
+	if !c.useTLS {
+		return conn, nil
+	}
+	tc := tls.Client(conn, c.tlsConfig)
+	_ = tc.SetDeadline(time.Now().Add(10 * time.Minute))
+	if err := tc.Handshake(); err != nil {
+		conn.Close()
+		return nil, fmt.Errorf("FTP data TLS handshake: %w", err)
+	}
+	return tc, nil
+}
+
 func (c *client) stor(name, localPath string) error {
 	data, err := c.passive()
 	if err != nil {
@@ -221,6 +257,10 @@ func (c *client) stor(name, localPath string) error {
 	if code != 150 && code != 125 {
 		data.Close()
 		return fmt.Errorf("FTP STOR: %d %s", code, msg)
+	}
+	data, err = c.wrapData(data)
+	if err != nil {
+		return err
 	}
 	f, err := os.Open(localPath)
 	if err != nil {
@@ -260,6 +300,10 @@ func (c *client) list() ([]string, error) {
 	if code != 150 && code != 125 {
 		data.Close()
 		return nil, fmt.Errorf("FTP NLST: %d %s", code, msg)
+	}
+	data, err = c.wrapData(data)
+	if err != nil {
+		return nil, err
 	}
 	var names []string
 	sc := bufio.NewScanner(data)

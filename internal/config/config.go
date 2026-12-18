@@ -38,6 +38,7 @@ type Config struct {
 	TLSKeyFile       string
 	AdminAllowCIDR   string
 	MetricsAllowCIDR string
+	TrustedProxies   []string
 	PortalBaseURL    string
 	AdminBaseURL     string
 
@@ -89,6 +90,8 @@ type Config struct {
 	LogLevel string
 }
 
+const defaultPrivateCIDR = "127.0.0.0/8,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,::1/128,fc00::/7"
+
 // Load reads configuration from the environment. It creates the data
 // directories and the master key if they do not exist.
 func Load() (*Config, error) {
@@ -103,8 +106,8 @@ func Load() (*Config, error) {
 		MetricsAddr:       env("METRICS_LISTEN", ":9090"),
 		HTTPSAddr:         env("HTTPS_ADDR", ":8443"),
 		AdminHTTPSAddr:    env("ADMIN_HTTPS_ADDR", ":8444"),
-		AdminAllowCIDR:    env("ADMIN_ALLOW_CIDR", ""),
-		MetricsAllowCIDR:  env("METRICS_ALLOW_CIDR", ""),
+		AdminAllowCIDR:    env("ADMIN_ALLOW_CIDR", defaultPrivateCIDR),
+		MetricsAllowCIDR:  env("METRICS_ALLOW_CIDR", defaultPrivateCIDR),
 		PortalBaseURL:     strings.TrimRight(env("PORTAL_BASE_URL", ""), "/"),
 		AdminBaseURL:      strings.TrimRight(env("ADMIN_BASE_URL", ""), "/"),
 		RadiusSecret:      env("RADIUS_SECRET", ""),
@@ -119,6 +122,12 @@ func Load() (*Config, error) {
 		SIPTLSListen:      env("SIP_TLS_LISTEN", ":5061"),
 		SIPExternalIP:     env("SIP_EXTERNAL_IP", ""),
 		NetflowListen:     env("NETFLOW_LISTEN", ":2055"),
+	}
+	if strings.TrimSpace(c.AdminAllowCIDR) == "" {
+		c.AdminAllowCIDR = defaultPrivateCIDR
+	}
+	if strings.TrimSpace(c.MetricsAllowCIDR) == "" {
+		c.MetricsAllowCIDR = defaultPrivateCIDR
 	}
 	var err error
 	c.Location, err = time.LoadLocation(c.Timezone)
@@ -200,6 +209,11 @@ func Load() (*Config, error) {
 	for _, item := range strings.Split(env("NETFLOW_ALLOWED_SOURCES", "172.17.0.1/32"), ",") {
 		if s := strings.TrimSpace(item); s != "" {
 			c.NetflowAllowedSources = append(c.NetflowAllowedSources, s)
+		}
+	}
+	for _, item := range strings.Split(env("TRUSTED_PROXIES", ""), ",") {
+		if s := strings.TrimSpace(item); s != "" {
+			c.TrustedProxies = append(c.TrustedProxies, s)
 		}
 	}
 

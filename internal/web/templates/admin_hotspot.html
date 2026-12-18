@@ -63,7 +63,7 @@
               <button class="btn small" type="submit">Копировать</button>
             </form>
             {{if not .Standard}}
-            <form method="post" action="/hotspot-template/delete" class="inline" onsubmit="return confirm('Удалить шаблон?')">
+            <form method="post" action="/hotspot-template/delete" class="inline" data-confirm="Удалить шаблон?">
               <input type="hidden" name="csrf" value="{{$.CSRF}}">
               <input type="hidden" name="template" value="{{.Slug}}">
               <button class="btn small danger" type="submit">Удалить</button>

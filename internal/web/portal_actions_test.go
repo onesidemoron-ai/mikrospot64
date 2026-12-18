@@ -149,6 +149,7 @@ func TestSessionContinueAndAdConfirm(t *testing.T) {
 			req.Header.Set("Content-Type", "application/json")
 		} else {
 			req = httptest.NewRequest(method, path, nil)
+			req.Header.Set("X-Portal-Fetch", "1")
 		}
 		req.AddCookie(cookie)
 		rec := httptest.NewRecorder()
@@ -285,8 +286,18 @@ func TestHotspotLoginURLFallback(t *testing.T) {
 	req = httptest.NewRequest(http.MethodGet, "/portal", nil)
 	req.RemoteAddr = "172.16.40.1:45678"
 	req.Header.Set("X-Real-IP", "172.16.41.242")
+	if got := srv.hotspotLoginURLFor(req); got != "http://172.16.40.1/login" {
+		t.Fatalf("untrusted X-Real-IP hotspot URL = %q", got)
+	}
+	req = httptest.NewRequest(http.MethodGet, "/portal?link-login-only=https://evil.example/collect", nil)
+	req.RemoteAddr = "172.16.41.242:45678"
+	if got := srv.hotspotLoginURLFor(req); got == "https://evil.example/collect" {
+		t.Fatalf("untrusted link-login-only URL accepted: %q", got)
+	}
+	req = httptest.NewRequest(http.MethodGet, "/portal?link-login-only=http://172.16.41.1/login", nil)
+	req.RemoteAddr = "172.16.41.242:45678"
 	if got := srv.hotspotLoginURLFor(req); got != "http://172.16.41.1/login" {
-		t.Fatalf("X-Real-IP hotspot URL = %q", got)
+		t.Fatalf("trusted gateway link-login-only URL = %q", got)
 	}
 }
 
@@ -365,6 +376,7 @@ func TestPortalTokenWithoutCookie(t *testing.T) {
 			req.Header.Set("Content-Type", "application/json")
 		} else {
 			req = httptest.NewRequest(method, path, nil)
+			req.Header.Set("X-Portal-Fetch", "1")
 		}
 		req.Header.Set("X-Portal-Token", token)
 		rec := httptest.NewRecorder()
@@ -412,16 +424,54 @@ func TestDeviceConfirmByMAC(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	if _, _, _, err := st.ApplyAccounting(model.RadiusSession{
+		AcctSessionID: "acct-device-confirm", Username: "g_device_confirm", UserID: user.ID,
+		MAC: "F8:AB:82:70:F0:DB", IP: "172.16.41.253", Active: true,
+	}, store.DateIn(srv.cfg.Location, store.Now())); err != nil {
+		t.Fatal(err)
+	}
+
 	req := httptest.NewRequest(http.MethodGet, "/api/v1/session/device?mac=F8%3AAB%3A82%3A70%3AF0%3ADB", nil)
+	req.RemoteAddr = "172.16.41.253:45678"
 	rec := httptest.NewRecorder()
 	srv.PublicHandler().ServeHTTP(rec, req)
 	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"found":true`) {
 		t.Fatalf("device lookup = %d: %s", rec.Code, rec.Body.String())
 	}
+	req = httptest.NewRequest(http.MethodGet, "/api/v1/session/device?mac=F8%3AAB%3A82%3A70%3AF0%3ADB", nil)
+	req.RemoteAddr = "198.51.100.7:45678"
+	rec = httptest.NewRecorder()
+	srv.PublicHandler().ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"found":false`) {
+		t.Fatalf("remote device lookup leaked session info: %d: %s", rec.Code, rec.Body.String())
+	}
+
+	// A different client presenting the same MAC must not unlock the session.
+	req = httptest.NewRequest(http.MethodPost, "/api/v1/session/device/confirm",
+		strings.NewReader(`{"mac":"F8:AB:82:70:F0:DB","ip":"172.16.41.253"}`))
+	req.Header.Set("Content-Type", "application/json")
+	req.RemoteAddr = "198.51.100.7:45678"
+	rec = httptest.NewRecorder()
+	srv.PublicHandler().ServeHTTP(rec, req)
+	if rec.Code == http.StatusOK {
+		t.Fatalf("remote MAC-only device confirm was accepted: %s", rec.Body.String())
+	}
+
+	// Correct source IP but wrong MAC must fail too.
+	req = httptest.NewRequest(http.MethodPost, "/api/v1/session/device/confirm",
+		strings.NewReader(`{"mac":"AA:BB:CC:DD:EE:FF","ip":"172.16.41.253"}`))
+	req.Header.Set("Content-Type", "application/json")
+	req.RemoteAddr = "172.16.41.253:45678"
+	rec = httptest.NewRecorder()
+	srv.PublicHandler().ServeHTTP(rec, req)
+	if rec.Code == http.StatusOK {
+		t.Fatalf("wrong MAC device confirm was accepted: %s", rec.Body.String())
+	}
 
 	req = httptest.NewRequest(http.MethodPost, "/api/v1/session/device/confirm",
 		strings.NewReader(`{"mac":"F8:AB:82:70:F0:DB","ip":"172.16.41.253"}`))
 	req.Header.Set("Content-Type", "application/json")
+	req.RemoteAddr = "172.16.41.253:45678"
 	rec = httptest.NewRecorder()
 	srv.PublicHandler().ServeHTTP(rec, req)
 	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"grant"`) {
@@ -451,6 +501,7 @@ func TestSessionContinueFromPortalIdentity(t *testing.T) {
 	// Simulate a browser that kept hs_portal_user but lost hs_portal.
 	token := security.Sign(srv.portalKey, []byte(user.ID+"|"+strconv.FormatInt(store.Now(), 10)+"|2"))
 	req := httptest.NewRequest(http.MethodGet, "/api/v1/session/continue", nil)
+	req.Header.Set("X-Portal-Fetch", "1")
 	req.AddCookie(&http.Cookie{Name: "hs_portal_user", Value: token})
 	rec := httptest.NewRecorder()
 	srv.PublicHandler().ServeHTTP(rec, req)

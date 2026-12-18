@@ -116,7 +116,7 @@ func adminSectionForPath(path string) string {
 		return "reports"
 	case strings.HasPrefix(path, "/api/help"), strings.HasPrefix(path, "/help"):
 		return "help"
-	case strings.HasPrefix(path, "/api/backup"):
+	case strings.HasPrefix(path, "/api/backup"), strings.HasPrefix(path, "/backup"):
 		return "settings"
 	case strings.HasPrefix(path, "/api/sip-trunks"), strings.HasPrefix(path, "/sip"):
 		return "sip"
@@ -160,10 +160,14 @@ func (s *Server) adminAllowed(admin store.AdminUser, r *http.Request) bool {
 		}
 	}
 	if section == "" {
-		return true
+		return false
 	}
 	need := "view"
 	if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		need = "edit"
+	}
+	// Backups contain the full database, so even downloads require edit.
+	if strings.HasPrefix(r.URL.Path, "/backup") || strings.HasPrefix(r.URL.Path, "/api/backup") {
 		need = "edit"
 	}
 	return permissionAllows(resolvePermissions(admin)[section], need)

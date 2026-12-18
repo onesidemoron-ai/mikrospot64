@@ -52,7 +52,7 @@
                 <button class="btn primary small" type="submit">Сохранить</button>
               </form>
             </details>
-            <form method="post" action="/nas/delete" class="inline" onsubmit="return confirm('Удалить NAS? Его запросы перестанут приниматься.')">
+            <form method="post" action="/nas/delete" class="inline" data-confirm="Удалить NAS? Его запросы перестанут приниматься.">
               <input type="hidden" name="csrf" value="{{$.CSRF}}">
               <input type="hidden" name="id" value="{{.ID}}">
               <button class="btn small danger" type="submit">Удалить</button>

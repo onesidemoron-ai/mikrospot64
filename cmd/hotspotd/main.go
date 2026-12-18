@@ -108,7 +108,7 @@ func run() error {
 
 	// The setup wizard stores the shared RADIUS secret in settings. Prefer it
 	// over the environment value once it exists.
-	if secret := st.GetSetting(model.SettingRadiusSecret); secret != "" {
+	if secret := st.GetRadiusSecret(); secret != "" {
 		cfg.RadiusSecret = secret
 	}
 	if tz := st.GetSetting("timezone"); tz != "" {
@@ -259,8 +259,13 @@ func run() error {
 			}
 		}()
 	}
+	adminHTTPSOnly := tlsErr == nil && strings.HasPrefix(strings.ToLower(cfg.AdminBaseURL), "https://")
 	serve("public", publicSrv)
-	serve("admin", adminSrv)
+	if adminHTTPSOnly {
+		log.Info("plain admin listener disabled", "reason", "ADMIN_BASE_URL uses https")
+	} else {
+		serve("admin", adminSrv)
+	}
 	serve("metrics", metricsSrv)
 	if tlsErr == nil {
 		go func() {
@@ -301,11 +306,13 @@ func run() error {
 }
 
 // allowCIDR restricts a handler to the configured networks. An empty value
-// allows every source.
+// denies every source; use explicit 0.0.0.0/0 and ::/0 to allow all.
 func allowCIDR(next http.Handler, raw string) http.Handler {
 	raw = strings.TrimSpace(raw)
 	if raw == "" {
-		return next
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			http.Error(w, "forbidden", http.StatusForbidden)
+		})
 	}
 	var prefixes []netip.Prefix
 	for _, item := range strings.Split(raw, ",") {
@@ -320,7 +327,9 @@ func allowCIDR(next http.Handler, raw string) http.Handler {
 		}
 	}
 	if len(prefixes) == 0 {
-		return next
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			http.Error(w, "forbidden", http.StatusForbidden)
+		})
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		host, _, err := net.SplitHostPort(r.RemoteAddr)
@@ -469,7 +478,7 @@ func setRadiusSecretCommand(args []string) int {
 		return 1
 	}
 	defer st.Close()
-	if err := st.SetSetting(model.SettingRadiusSecret, secret); err != nil {
+	if err := st.SetRadiusSecret(secret); err != nil {
 		fmt.Fprintln(os.Stderr, "save:", err)
 		return 1
 	}

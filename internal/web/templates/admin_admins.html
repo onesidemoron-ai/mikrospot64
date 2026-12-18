@@ -71,7 +71,7 @@
               </form>
             </details>
             {{if not .IsSelf}}
-            <form method="post" action="/admins/delete" class="inline" onsubmit="return confirm('Удалить администратора {{.Login}}?')">
+            <form method="post" action="/admins/delete" class="inline" data-confirm="Удалить администратора {{.Login}}?">
               <input type="hidden" name="csrf" value="{{$.CSRF}}">
               <input type="hidden" name="id" value="{{.ID}}">
               <button class="btn small danger" type="submit">Удалить</button>

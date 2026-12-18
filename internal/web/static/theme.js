@@ -51,4 +51,37 @@
   } else {
     bind();
   }
+
+  // Declarative confirmation/print/reload handlers (CSP-safe, no inline JS).
+  document.addEventListener('submit', function (e) {
+    var form = e.target;
+    if ((!form || !form.getAttribute) && e.path && e.path[0]) form = e.path[0];
+    if (form && form.getAttribute && form.getAttribute('data-confirm') && !window.confirm(form.getAttribute('data-confirm'))) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  }, true);
+  document.addEventListener('click', function (e) {
+    var el = e.target;
+    while (el && el.getAttribute && !el.hasAttribute('data-confirm') && !el.hasAttribute('data-print') && !el.hasAttribute('data-reload')) {
+      el = el.parentNode;
+    }
+    if (!el || !el.getAttribute) return;
+    if (el.hasAttribute('data-confirm')) {
+      if (!window.confirm(el.getAttribute('data-confirm'))) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+      return;
+    }
+    if (el.hasAttribute('data-print')) {
+      e.preventDefault();
+      window.print();
+      return;
+    }
+    if (el.hasAttribute('data-reload')) {
+      e.preventDefault();
+      location.reload();
+    }
+  });
 })();

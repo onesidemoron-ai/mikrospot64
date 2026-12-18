@@ -58,6 +58,7 @@ const (
 	SettingBackupFTPDir         = "backup_ftp_dir"
 	SettingBackupFTPTime        = "backup_ftp_time"
 	SettingBackupFTPKeep        = "backup_ftp_keep"
+	SettingBackupFTPTLS         = "backup_ftp_tls"
 	SettingBackupFTPLastAt      = "backup_ftp_last_at"
 )
 

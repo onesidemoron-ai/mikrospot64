@@ -2,6 +2,7 @@ package store
 
 import (
 	"database/sql"
+	"strings"
 
 	"hotspot/internal/model"
 	"hotspot/internal/security"
@@ -178,6 +179,36 @@ func (s *Store) CreateCallAuth(c model.CallAuthRequest) error {
 		return err
 	}
 	return tx.Commit()
+}
+
+// CountCallRequestsForPhone counts call requests for a phone since a timestamp.
+func (s *Store) CountCallRequestsForPhone(phoneHMAC string, since int64) int {
+	var n int
+	_ = s.db.QueryRow(`SELECT COUNT(1) FROM call_auth_requests
+		WHERE phone_hmac = ? AND created_at >= ?`, phoneHMAC, since).Scan(&n)
+	return n
+}
+
+// CountCallRequestsFromIP counts call requests originating from an IP since a timestamp.
+func (s *Store) CountCallRequestsFromIP(ip string, since int64) int {
+	if strings.TrimSpace(ip) == "" {
+		return 0
+	}
+	var n int
+	_ = s.db.QueryRow(`SELECT COUNT(1) FROM call_auth_requests
+		WHERE ip = ? AND created_at >= ?`, ip, since).Scan(&n)
+	return n
+}
+
+// CountManualRequestsFromIP counts manual approval requests from an IP since a timestamp.
+func (s *Store) CountManualRequestsFromIP(ip string, since int64) int {
+	if strings.TrimSpace(ip) == "" {
+		return 0
+	}
+	var n int
+	_ = s.db.QueryRow(`SELECT COUNT(1) FROM auth_requests
+		WHERE method = ? AND ip = ? AND created_at >= ?`, model.MethodManual, ip, since).Scan(&n)
+	return n
 }
 
 // GetCallAuth returns a call request by id.

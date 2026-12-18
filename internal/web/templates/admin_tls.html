@@ -37,7 +37,7 @@
     <p>Создать новый self-signed сертификат для портала и админки. Браузер покажет предупреждение — это нормально для самоподписанного сертификата.</p>
     <form method="post" action="/tls/generate" class="inline">
       <input type="hidden" name="csrf" value="{{.CSRF}}">
-      <button class="btn" type="submit" onclick="return confirm('Заменить текущий сертификат самоподписанным?')">Сгенерировать self-signed</button>
+      <button class="btn" type="submit" data-confirm="Заменить текущий сертификат самоподписанным?">Сгенерировать self-signed</button>
     </form>
   </section>
 </main>

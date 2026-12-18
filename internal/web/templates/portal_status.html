@@ -17,7 +17,7 @@
   <p><a href="/portal">← Вернуться к авторизации</a></p>
 </main>
 {{template "foot" .}}
-<script>
+<script nonce="{{.Nonce}}">
 (function () {
   function $(id) { return document.getElementById(id); }
   function showCouponResult(id, result) {
@@ -91,7 +91,7 @@
       link.href = a.id ? ('/api/v1/ads/click/' + encodeURIComponent(a.id)) : (a.target_url || '#');
       link.target = '_blank';
       link.rel = 'noopener';
-      if (a.image_url) {
+      if (/^https?:\/\//i.test(String(a.image_url || ''))) {
         var img = document.createElement('img');
         img.src = a.image_url;
         img.alt = '';
@@ -123,7 +123,16 @@
         $('session-loading').hidden = true;
         $('session-actions').hidden = false;
         var s = j.session || {}, g = j.grant || {}, kv = $('session-info');        kv.innerHTML = '';
-        function add(k, v) { var d = document.createElement('div'); d.innerHTML = '<span>' + k + '</span><b>' + v + '</b>'; kv.appendChild(d); }
+        function add(k, v) {
+          var d = document.createElement('div');
+          var span = document.createElement('span');
+          span.textContent = k;
+          var b = document.createElement('b');
+          b.textContent = v;
+          d.appendChild(span);
+          d.appendChild(b);
+          kv.appendChild(d);
+        }
         add('Логин', g.username || '—');
         add('Тариф', s.plan_name || '—');
         add('Статус', s.active ? 'активен' : 'не активен');

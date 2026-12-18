@@ -91,7 +91,7 @@
               <input type="hidden" name="enabled" value="{{if .Enabled}}0{{else}}1{{end}}">
               <button class="btn small ghost" type="submit">{{if .Enabled}}Выключить{{else}}Включить{{end}}</button>
             </form>
-            <form method="post" action="/ads/delete" class="inline" onsubmit="return confirm('Удалить баннер?')">
+            <form method="post" action="/ads/delete" class="inline" data-confirm="Удалить баннер?">
               <input type="hidden" name="csrf" value="{{$.CSRF}}">
               <input type="hidden" name="id" value="{{.ID}}">
               <button class="btn small danger" type="submit">Удалить</button>

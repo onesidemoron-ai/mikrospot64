@@ -156,6 +156,7 @@ AUTH_EXPORT_PASSWORD=пароль</code></pre>
     <form method="post" action="/settings/ftp" class="form grid-form">
       <input type="hidden" name="csrf" value="{{.CSRF}}">
       <label class="check"><input type="checkbox" name="backup_ftp_enabled" {{if .FTPEnabled}}checked{{end}}> <span>Включить выгрузку на FTP</span></label>
+      <label class="check"><input type="checkbox" name="backup_ftp_tls" {{if ne (index .Settings "backup_ftp_tls") "false"}}checked{{end}}> <span>Шифровать FTP (FTPS / AUTH TLS)</span></label>
       <label>FTP-сервер <input name="backup_ftp_host" value="{{index .Settings "backup_ftp_host"}}" placeholder="ftp.example.ru"></label>
       <label>Порт <input name="backup_ftp_port" inputmode="numeric" value="{{index .Settings "backup_ftp_port"}}"></label>
       <label>Логин <input name="backup_ftp_user" value="{{index .Settings "backup_ftp_user"}}" autocomplete="off"></label>
@@ -167,7 +168,7 @@ AUTH_EXPORT_PASSWORD=пароль</code></pre>
       <p class="muted wide">Последняя выгрузка: {{.FTPLastAt}}. Время — в часовом поясе контейнера. Пароль хранится в зашифрованном виде. FTP передаёт данные без шифрования — используйте доверенную сеть или VPN.</p>
       <div class="form-actions"><button class="btn primary" type="submit">Сохранить FTP</button></div>
     </form>
-    <form method="post" action="/backup/ftp" class="inline" onsubmit="return confirm('Создать бэкап и выгрузить на FTP сейчас?')">
+    <form method="post" action="/backup/ftp" class="inline" data-confirm="Создать бэкап и выгрузить на FTP сейчас?">
       <input type="hidden" name="csrf" value="{{.CSRF}}">
       <button class="btn" type="submit" {{if not .FTPEnabled}}disabled{{end}}>Выгрузить сейчас</button>
     </form>
@@ -176,7 +177,7 @@ AUTH_EXPORT_PASSWORD=пароль</code></pre>
   <section class="card warning-card">
     <h2>Опасная зона</h2>
     <p>Выберите, что удалить. Настройки, администраторы и RADIUS-секрет сохраняются.</p>
-    <form method="post" action="/settings/reset-data" class="form" onsubmit="return confirm('Удалить выбранные данные без возможности восстановления?')">
+    <form method="post" action="/settings/reset-data" class="form" data-confirm="Удалить выбранные данные без возможности восстановления?">
       <input type="hidden" name="csrf" value="{{.CSRF}}">
       <div class="grid two">
         <label class="check"><input type="checkbox" name="reset_users" checked> <span>Пользователи и доступ</span></label>

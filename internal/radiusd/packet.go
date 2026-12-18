@@ -254,23 +254,34 @@ func VerifyRequestAuthenticator(raw []byte, secret string) bool {
 
 // VerifyMessageAuthenticator checks attribute 80 if present.
 func VerifyMessageAuthenticator(raw []byte, secret string) bool {
-	// Locate attribute 80 and zero its value in a copy.
-	pos := 20
+	// Absent Message-Authenticator is allowed for legacy NAS, but a malformed
+	// attribute 80 must be rejected: otherwise it could be used to bypass the
+	// Request Authenticator check in handleAccounting.
+	if len(raw) < 20 {
+		return false
+	}
 	length := int(binary.BigEndian.Uint16(raw[2:4]))
+	if length < 20 || length > len(raw) {
+		return false
+	}
+	pos := 20
 	for pos+2 <= length {
 		t := raw[pos]
 		l := int(raw[pos+1])
 		if l < 2 || pos+l > length {
 			return false
 		}
-		if t == AttrMessageAuthenticator && l == 18 {
-			cp := make([]byte, len(raw))
-			copy(cp, raw)
+		if t == AttrMessageAuthenticator {
+			if l != 18 {
+				return false
+			}
+			cp := make([]byte, length)
+			copy(cp, raw[:length])
 			for i := pos + 2; i < pos+18; i++ {
 				cp[i] = 0
 			}
 			mac := hmac.New(md5.New, []byte(secret))
-			mac.Write(cp[:length])
+			mac.Write(cp)
 			return hmac.Equal(mac.Sum(nil), raw[pos+2:pos+18])
 		}
 		pos += l
@@ -320,6 +331,9 @@ func VerifyCoARequest(raw []byte, secret string) bool {
 	if maPos < 0 {
 		return true
 	}
+	if maPos+18 > len(cp) || cp[maPos+1] != 18 {
+		return false
+	}
 	copy(cp[4:20], zero[:])
 	for i := maPos + 2; i < maPos+18; i++ {
 		cp[i] = 0
@@ -330,11 +344,18 @@ func VerifyCoARequest(raw []byte, secret string) bool {
 }
 
 func findAttr(raw []byte, t uint8) int {
+	if len(raw) < 20 {
+		return -1
+	}
+	length := int(binary.BigEndian.Uint16(raw[2:4]))
+	if length < 20 || length > len(raw) {
+		return -1
+	}
 	pos := 20
-	for pos+2 <= len(raw) {
+	for pos+2 <= length {
 		at := raw[pos]
 		l := int(raw[pos+1])
-		if l < 2 || pos+l > len(raw) {
+		if l < 2 || pos+l > length {
 			return -1
 		}
 		if at == t {

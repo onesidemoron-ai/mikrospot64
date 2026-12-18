@@ -134,13 +134,19 @@ func scanAdmin(row scanner) (AdminUser, error) {
 }
 
 // CreateAdminSession creates a session and returns its id and CSRF token.
+// Only a keyed hash of the session token is stored, so a database/backup leak
+// does not expose usable admin sessions.
 func (s *Store) CreateAdminSession(adminID string, ttl int64) (string, string, error) {
 	id := security.RandomHex(24)
 	csrf := security.RandomHex(24)
 	now := Now()
 	_, err := s.db.Exec(`INSERT INTO admin_sessions(id, admin_id, csrf, expires_at, created_at) VALUES(?,?,?,?,?)`,
-		id, adminID, csrf, now+ttl, now)
+		adminSessionStorageID(s.key, id), adminID, csrf, now+ttl, now)
 	return id, csrf, err
+}
+
+func adminSessionStorageID(key []byte, token string) string {
+	return security.HMAC(key, "admin-session-v1:"+token)
 }
 
 // AdminSession is a resolved admin session.
@@ -155,13 +161,15 @@ type AdminSession struct {
 func (s *Store) GetAdminSession(id string) (AdminSession, error) {
 	var out AdminSession
 	err := s.db.QueryRow(`SELECT id, admin_id, csrf, expires_at FROM admin_sessions
-		WHERE id = ? AND expires_at > ?`, id, Now()).Scan(&out.ID, &out.AdminID, &out.CSRF, &out.ExpiresAt)
+		WHERE id = ? AND expires_at > ?`, adminSessionStorageID(s.key, id), Now()).
+		Scan(&out.ID, &out.AdminID, &out.CSRF, &out.ExpiresAt)
+	out.ID = id
 	return out, err
 }
 
 // DeleteAdminSession removes a session.
 func (s *Store) DeleteAdminSession(id string) error {
-	_, err := s.db.Exec(`DELETE FROM admin_sessions WHERE id = ?`, id)
+	_, err := s.db.Exec(`DELETE FROM admin_sessions WHERE id = ?`, adminSessionStorageID(s.key, id))
 	return err
 }
 

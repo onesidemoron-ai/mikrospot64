@@ -30,7 +30,7 @@
             </form>
           </td>
           <td class="actions">
-            <form method="post" action="/pending/reject" class="inline" onsubmit="return confirm('Отклонить заявку?')">
+            <form method="post" action="/pending/reject" class="inline" data-confirm="Отклонить заявку?">
               <input type="hidden" name="csrf" value="{{$.CSRF}}">
               <input type="hidden" name="id" value="{{.ID}}">
               <input type="hidden" name="kind" value="{{.Kind}}">

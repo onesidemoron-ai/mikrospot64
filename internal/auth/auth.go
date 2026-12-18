@@ -153,6 +153,14 @@ func (s *Service) StartCall(phoneRaw, ip, macHash string) (model.CallAuthRequest
 	if err := s.checkReauthAllowed(e164); err != nil {
 		return model.CallAuthRequest{}, err
 	}
+	phoneHMAC := security.HMAC(s.cfg.MasterKey, e164)
+	now := store.Now()
+	if s.store.CountCallRequestsForPhone(phoneHMAC, now-600) >= 5 {
+		return model.CallAuthRequest{}, ErrRateLimited
+	}
+	if strings.TrimSpace(ip) != "" && s.store.CountCallRequestsFromIP(ip, now-600) >= 30 {
+		return model.CallAuthRequest{}, ErrRateLimited
+	}
 	trunks, err := s.store.ListTrunks(true)
 	if err != nil || len(trunks) == 0 || !s.cfg.SIPEnabled {
 		return model.CallAuthRequest{}, ErrNoTrunk
@@ -166,7 +174,7 @@ func (s *Service) StartCall(phoneRaw, ip, macHash string) (model.CallAuthRequest
 		return model.CallAuthRequest{}, err
 	}
 	req := model.CallAuthRequest{
-		PhoneHMAC: security.HMAC(s.cfg.MasterKey, e164),
+		PhoneHMAC: phoneHMAC,
 		PhoneEnc:  phoneEnc,
 		TrunkID:   trunk.ID,
 		DID:       phone.Digits(trunk.PhoneNumber()),
@@ -254,6 +262,9 @@ func (s *Service) StartManual(phoneRaw, ip, macHash, linkLogin string) (model.Au
 		return existing, nil
 	}
 	if s.store.CountManualRequestsSince(phoneHMAC, store.Now()-600) >= 10 {
+		return model.AuthRequest{}, ErrRateLimited
+	}
+	if strings.TrimSpace(ip) != "" && s.store.CountManualRequestsFromIP(ip, store.Now()-600) >= 30 {
 		return model.AuthRequest{}, ErrRateLimited
 	}
 	phoneEnc, err := security.Encrypt(s.cfg.MasterKey, e164)
@@ -974,25 +985,39 @@ func normalizeCouponCode(code string) string {
 	return code
 }
 
-// RedeemCoupon applies a coupon to a user's active entitlement.
-func (s *Service) RedeemCoupon(userID, code, deviceID string) (string, error) {
+// ValidateCoupon checks that a coupon code exists, matches its hash and is
+// currently usable. It does not consume the coupon.
+func (s *Service) ValidateCoupon(code string) (model.Coupon, error) {
 	code = normalizeCouponCode(code)
 	if code == "" {
-		return "", ErrCouponInvalid
+		return model.Coupon{}, ErrCouponInvalid
 	}
 	hmac := security.HMAC(s.cfg.MasterKey, code)
 	coupon, err := s.store.GetCouponByHMAC(hmac)
 	if err != nil {
-		return "", ErrCouponInvalid
+		return model.Coupon{}, ErrCouponInvalid
 	}
 	if !security.VerifySecret(coupon.CodeHash, code) {
-		return "", ErrCouponInvalid
+		return model.Coupon{}, ErrCouponInvalid
 	}
-	if coupon.ValidFrom > 0 && store.Now() < coupon.ValidFrom {
-		return "", ErrCouponInvalid
+	now := store.Now()
+	if coupon.RevokedAt > 0 || coupon.UsedCount >= coupon.MaxUses {
+		return model.Coupon{}, ErrCouponInvalid
 	}
-	if coupon.ValidTo > 0 && store.Now() > coupon.ValidTo {
-		return "", ErrCouponInvalid
+	if coupon.ValidFrom > 0 && now < coupon.ValidFrom {
+		return model.Coupon{}, ErrCouponInvalid
+	}
+	if coupon.ValidTo > 0 && now > coupon.ValidTo {
+		return model.Coupon{}, ErrCouponInvalid
+	}
+	return coupon, nil
+}
+
+// RedeemCoupon applies a coupon to a user's active entitlement.
+func (s *Service) RedeemCoupon(userID, code, deviceID string) (string, error) {
+	coupon, err := s.ValidateCoupon(code)
+	if err != nil {
+		return "", err
 	}
 	ent, entErr := s.store.GetActiveEntitlement(userID)
 	if entErr != nil {
@@ -1123,6 +1148,10 @@ func (s *Service) IssueGrantForUser(userID string) (model.Grant, error) {
 // entitlement without creating a new entitlement. It is used when a portal
 // page stays open longer than the grant lifetime.
 func (s *Service) RefreshGrantForUser(userID string) (model.Grant, error) {
+	user, uerr := s.store.GetUser(userID)
+	if uerr != nil || user.Status != "active" {
+		return model.Grant{}, ErrNoActivePlan
+	}
 	_ = s.store.ActivateOfflineTime(userID, store.Now())
 	ent, err := s.store.GetActiveEntitlement(userID)
 	if err != nil {
@@ -1274,7 +1303,7 @@ func (s *Service) CreateLocalUser(login, password, planID string) (model.User, e
 	if !validLocalLogin(login) {
 		return model.User{}, ErrInvalidLogin
 	}
-	if len([]rune(password)) < 6 {
+	if len([]rune(password)) < 12 {
 		return model.User{}, ErrWeakPassword
 	}
 	if strings.HasPrefix(strings.ToLower(login), "g_") {
@@ -1326,7 +1355,7 @@ func validLocalLogin(login string) bool {
 
 // SetUserPassword changes the password of a local user.
 func (s *Service) SetUserPassword(userID, password string) error {
-	if len([]rune(password)) < 6 {
+	if len([]rune(password)) < 12 {
 		return ErrWeakPassword
 	}
 	return s.store.SetUserPassword(userID, security.HashSecret(password))

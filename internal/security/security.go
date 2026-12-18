@@ -94,13 +94,23 @@ func RandomPassword(n int) string {
 	return string(b)
 }
 
+// argonSem bounds concurrent Argon2 computations so unauthenticated
+// password-verification floods cannot allocate unbounded memory.
+var argonSem = make(chan struct{}, 4)
+
+func argonKey(secret string, salt []byte, iterations, memory uint32, threads uint8, keyLen uint32) []byte {
+	argonSem <- struct{}{}
+	defer func() { <-argonSem }()
+	return argon2.IDKey([]byte(secret), salt, iterations, memory, threads, keyLen)
+}
+
 // HashSecret hashes a password/OTP with Argon2id and a random salt.
 func HashSecret(secret string) string {
 	salt := make([]byte, saltLen)
 	if _, err := rand.Read(salt); err != nil {
 		panic("crypto/rand failed: " + err.Error())
 	}
-	hash := argon2.IDKey([]byte(secret), salt, argonTime, argonMemory, argonThreads, argonKeyLen)
+	hash := argonKey(secret, salt, argonTime, argonMemory, argonThreads, argonKeyLen)
 	return fmt.Sprintf("$argon2id$v=%d$m=%d,t=%d,p=%d$%s$%s",
 		argon2.Version, argonMemory, argonTime, argonThreads,
 		base64.RawStdEncoding.EncodeToString(salt),
@@ -123,6 +133,9 @@ func VerifySecret(encoded, secret string) bool {
 	if _, err := fmt.Sscanf(parts[3], "m=%d,t=%d,p=%d", &memory, &iterations, &threads); err != nil {
 		return false
 	}
+	if memory > 256*1024 || iterations > 16 || threads == 0 || threads > 32 {
+		return false
+	}
 	salt, err := base64.RawStdEncoding.DecodeString(parts[4])
 	if err != nil {
 		return false
@@ -131,7 +144,7 @@ func VerifySecret(encoded, secret string) bool {
 	if err != nil {
 		return false
 	}
-	got := argon2.IDKey([]byte(secret), salt, iterations, memory, threads, uint32(len(want)))
+	got := argonKey(secret, salt, iterations, memory, threads, uint32(len(want)))
 	return subtle.ConstantTimeCompare(got, want) == 1
 }
 

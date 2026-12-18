@@ -62,7 +62,7 @@
           <td>{{if .UsedBy}}{{.UsedBy}}<br><span class="muted small-text">{{.UsedResult}}</span>{{else}}—{{end}}</td>
           <td class="actions">
             {{if ne $st "revoked"}}
-            <form method="post" action="/coupons/revoke" class="inline" onsubmit="return confirm('Отключить купон?')">
+            <form method="post" action="/coupons/revoke" class="inline" data-confirm="Отключить купон?">
               <input type="hidden" name="csrf" value="{{$.CSRF}}">
               <input type="hidden" name="id" value="{{.ID}}">
               <button class="btn small danger" type="submit">Отключить</button>
@@ -77,7 +77,7 @@
     {{else}}<p class="muted">Купонов пока нет.</p>{{end}}
   </section>
 </main>
-<script>
+<script nonce="{{.Nonce}}">
 (function () {
   var form = document.querySelector('form[action="/coupons/create"]');
   if (!form) return;

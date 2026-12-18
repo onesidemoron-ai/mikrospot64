@@ -3,6 +3,7 @@ package web
 import (
 	"context"
 	"net/http"
+	"path/filepath"
 	"time"
 
 	"hotspot/internal/model"
@@ -64,8 +65,8 @@ func (s *Server) apiAdminBackup(w http.ResponseWriter, r *http.Request) {
 		s.writeError(w, r, http.StatusInternalServerError, "backup_failed", err.Error())
 		return
 	}
-	s.audit(r, "backup.create", path)
-	s.writeJSON(w, http.StatusCreated, map[string]any{"status": "ok", "file": path})
+	s.audit(r, "backup.create", filepath.Base(path))
+	s.writeJSON(w, http.StatusCreated, map[string]any{"status": "ok", "file": filepath.Base(path)})
 }
 
 func (s *Server) apiAdminBackupDownload(w http.ResponseWriter, r *http.Request) {

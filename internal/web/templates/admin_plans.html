@@ -158,7 +158,7 @@
               </form>
             </details>
             {{if not $.IsOperator}}
-            <form method="post" action="/plans/delete" class="inline" onsubmit="return confirm('Отключить тариф?')">
+            <form method="post" action="/plans/delete" class="inline" data-confirm="Отключить тариф?">
               <input type="hidden" name="csrf" value="{{$.CSRF}}">
               <input type="hidden" name="id" value="{{.ID}}">
               <button class="btn small danger" type="submit">Отключить</button>
@@ -172,7 +172,7 @@
     {{else}}<p class="muted">Тарифов пока нет.</p>{{end}}
   </section>
 </main>
-<script>
+<script nonce="{{.Nonce}}">
 (function () {
   var form = document.querySelector('form[action="/plans/create"]');
   if (!form) return;

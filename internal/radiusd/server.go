@@ -2,6 +2,7 @@ package radiusd
 
 import (
 	"context"
+	"crypto/hmac"
 	"encoding/binary"
 	"errors"
 	"fmt"
@@ -28,11 +29,12 @@ type Server struct {
 	authConn *net.UDPConn
 	acctConn *net.UDPConn
 	closed   bool
+	sem      chan struct{}
 }
 
 // New creates a RADIUS server.
 func New(st *store.Store, cfg *config.Config, log *slog.Logger) *Server {
-	return &Server{store: st, cfg: cfg, log: log}
+	return &Server{store: st, cfg: cfg, log: log, sem: make(chan struct{}, 512)}
 }
 
 // secretForSource resolves the RADIUS secret for an incoming packet. When no
@@ -134,7 +136,15 @@ func (s *Server) serve(ctx context.Context, conn *net.UDPConn, handler func([]by
 		}
 		raw := make([]byte, n)
 		copy(raw, buf[:n])
-		go handler(raw, addr)
+		select {
+		case s.sem <- struct{}{}:
+			go func() {
+				defer func() { <-s.sem }()
+				handler(raw, addr)
+			}()
+		default:
+			// Drop under flood instead of spawning unbounded goroutines.
+		}
 	}
 }
 
@@ -873,9 +883,9 @@ func (s *Server) exchange(p *Packet, nasIP, acctID string) (*Packet, error) {
 	if err != nil {
 		return nil, err
 	}
-	// Verify the response authenticator.
+	// Verify the response authenticator in constant time.
 	want := ResponseAuthenticator(resp.Code, resp.ID, n, p.Authenticator, buf[20:n], secret)
-	if string(want[:]) != string(resp.Authenticator[:]) {
+	if !hmac.Equal(want[:], resp.Authenticator[:]) {
 		return nil, errors.New("radius: invalid response authenticator")
 	}
 	_ = acctID

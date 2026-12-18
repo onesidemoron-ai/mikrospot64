@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"fmt"
 	"math"
+	"net"
 	"net/http"
 	"net/url"
 	"os"
@@ -267,7 +268,7 @@ func (s *Server) audit(r *http.Request, action, entity string) {
 	if admin.Login != "" {
 		actor = admin.Login
 	}
-	s.store.AddAudit(actor, action, entity, "", "{}", clientIP(r))
+	s.store.AddAudit(actor, action, entity, "", "{}", s.clientIP(r))
 }
 
 // ---------------------------------------------------------------------------
@@ -638,6 +639,10 @@ func (s *Server) adminVoucherCreate(w http.ResponseWriter, r *http.Request) {
 	}
 	customLogin := strings.TrimSpace(r.FormValue("login"))
 	customPassword := r.FormValue("password")
+	if customPassword != "" && len([]rune(customPassword)) < 10 {
+		redirectMsg(w, r, "/vouchers", "", "Свой пароль ваучера должен быть не короче 10 символов")
+		return
+	}
 	if customLogin != "" && count > 1 {
 		redirectMsg(w, r, "/vouchers", "", "Свой логин можно задать только для одного ваучера")
 		return
@@ -1192,6 +1197,11 @@ func (s *Server) adminAds(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+func validAdURL(v string) bool {
+	v = strings.TrimSpace(v)
+	return v == "" || isHTTPURL(v)
+}
+
 func (s *Server) adminAdCreate(w http.ResponseWriter, r *http.Request) {
 	if !s.checkCSRF(r) {
 		redirectMsg(w, r, "/ads", "", "CSRF-токен неверен")
@@ -1226,6 +1236,10 @@ func (s *Server) adminAdCreate(w http.ResponseWriter, r *http.Request) {
 		EndTime:   endTime,
 		DaysMask:  daysMask,
 	}
+	if !validAdURL(ad.ImageURL) || !validAdURL(ad.TargetURL) {
+		redirectMsg(w, r, "/ads", "", "URL рекламы должен начинаться с http:// или https://")
+		return
+	}
 	if _, err := s.store.CreateAd(ad); err != nil {
 		redirectMsg(w, r, "/ads", "", "Не удалось сохранить баннер: "+err.Error())
 		return
@@ -1257,6 +1271,10 @@ func (s *Server) adminAdSave(w http.ResponseWriter, r *http.Request) {
 	ad.Text = strings.TrimSpace(r.FormValue("text"))
 	ad.ImageURL = strings.TrimSpace(r.FormValue("image_url"))
 	ad.TargetURL = strings.TrimSpace(r.FormValue("target_url"))
+	if !validAdURL(ad.ImageURL) || !validAdURL(ad.TargetURL) {
+		redirectMsg(w, r, "/ads", "", "URL рекламы должен начинаться с http:// или https://")
+		return
+	}
 	ad.Weight = formInt(r, "weight", ad.Weight)
 	ad.Enabled = r.FormValue("enabled") != ""
 	ad.EndsAt = 0
@@ -1333,6 +1351,23 @@ func (s *Server) adminSIP(w http.ResponseWriter, r *http.Request) {
 	s.adminPage(w, r, "admin_sip", data)
 }
 
+func validCIDRList(raw string) bool {
+	for _, item := range strings.Split(raw, ",") {
+		item = strings.TrimSpace(item)
+		if item == "" {
+			continue
+		}
+		if strings.Contains(item, "/") {
+			if _, _, err := net.ParseCIDR(item); err != nil {
+				return false
+			}
+		} else if net.ParseIP(item) == nil {
+			return false
+		}
+	}
+	return true
+}
+
 func (s *Server) trunkFromForm(r *http.Request, existing model.SIPTrunk) (model.SIPTrunk, error) {
 	t := existing
 	t.Name = strings.TrimSpace(r.FormValue("name"))
@@ -1370,6 +1405,14 @@ func (s *Server) trunkFromForm(r *http.Request, existing model.SIPTrunk) (model.
 	}
 	t.AllowedCIDR = strings.TrimSpace(r.FormValue("allowed_cidr"))
 	t.Enabled = r.FormValue("enabled") != ""
+	if t.Enabled {
+		if t.AllowedCIDR == "" {
+			return t, fmt.Errorf("укажите разрешённые IP/CIDR оператора")
+		}
+		if !validCIDRList(t.AllowedCIDR) {
+			return t, fmt.Errorf("некорректный формат IP/CIDR в разрешённых адресах")
+		}
+	}
 	if password := r.FormValue("password"); password != "" {
 		enc, err := security.Encrypt(s.cfg.MasterKey, password)
 		if err != nil {
@@ -2851,12 +2894,13 @@ func (s *Server) adminSettingsSave(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	updates[model.SettingTimezone] = tz
+	secretToSave := ""
 	if secret := strings.TrimSpace(r.FormValue("radius_secret")); secret != "" {
 		if len(secret) < 8 {
 			redirectMsg(w, r, "/settings", "", "RADIUS-секрет должен быть не короче 8 символов")
 			return
 		}
-		updates[model.SettingRadiusSecret] = secret
+		secretToSave = secret
 	}
 	planID := strings.TrimSpace(r.FormValue("default_plan"))
 	if planID != "" {
@@ -2888,6 +2932,12 @@ func (s *Server) adminSettingsSave(w http.ResponseWriter, r *http.Request) {
 	if err := s.store.SetSettings(updates); err != nil {
 		redirectMsg(w, r, "/settings", "", "Не удалось сохранить настройки")
 		return
+	}
+	if secretToSave != "" {
+		if err := s.store.SetRadiusSecret(secretToSave); err != nil {
+			redirectMsg(w, r, "/settings", "", "Не удалось сохранить RADIUS-секрет")
+			return
+		}
 	}
 	s.cfg.Location = loc
 	s.audit(r, "settings.update", "settings")
@@ -3009,6 +3059,7 @@ func (s *Server) adminSettingsFTPSave(w http.ResponseWriter, r *http.Request) {
 	_ = r.ParseForm()
 	host := strings.TrimSpace(r.FormValue("backup_ftp_host"))
 	enabled := r.FormValue("backup_ftp_enabled") != ""
+	tlsOn := r.FormValue("backup_ftp_tls") != ""
 	if enabled && host == "" {
 		redirectMsg(w, r, "/settings", "", "Укажите FTP-сервер")
 		return
@@ -3032,6 +3083,7 @@ func (s *Server) adminSettingsFTPSave(w http.ResponseWriter, r *http.Request) {
 	updates := map[string]string{
 		model.SettingBackupFTPEnabled: strings.TrimSpace(strings.ToLower(strconv.FormatBool(enabled))),
 		model.SettingBackupFTPHost:    host,
+		model.SettingBackupFTPTLS:     strconv.FormatBool(tlsOn),
 		model.SettingBackupFTPPort:    strconv.Itoa(port),
 		model.SettingBackupFTPUser:    strings.TrimSpace(r.FormValue("backup_ftp_user")),
 		model.SettingBackupFTPDir:     dir,

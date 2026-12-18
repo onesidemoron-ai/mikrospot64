@@ -22,7 +22,7 @@ func (s *Server) handleSetupPage(w http.ResponseWriter, r *http.Request) {
 	data["Title"] = "Первичная настройка"
 	data["SiteNameInput"] = s.store.GetSetting(model.SettingSiteName)
 	data["Timezone"] = s.store.GetSetting(model.SettingTimezone)
-	data["RadiusSecret"] = s.store.GetSetting(model.SettingRadiusSecret)
+	data["RadiusSecret"] = s.store.GetRadiusSecret()
 	data["PortalBaseURL"] = s.store.GetSetting(model.SettingPortalBaseURL)
 	data["SIPNumber"] = s.store.GetSetting(model.SettingSIPNumber)
 	data["Error"] = r.URL.Query().Get("err")
@@ -32,6 +32,14 @@ func (s *Server) handleSetupPage(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handleSetupSubmit(w http.ResponseWriter, r *http.Request) {
 	if !s.setupAvailable() {
 		http.NotFound(w, r)
+		return
+	}
+	if !sameOriginRequest(r) {
+		http.Redirect(w, r, "/setup?err="+urlQuery("Недопустимый источник запроса"), http.StatusFound)
+		return
+	}
+	if !s.rateAllow("setup:"+s.clientIP(r), 30, 600) {
+		http.Redirect(w, r, "/setup?err="+urlQuery("Слишком много попыток, попробуйте позже"), http.StatusFound)
 		return
 	}
 	if err := r.ParseForm(); err != nil {
@@ -71,6 +79,10 @@ func (s *Server) handleSetupSubmit(w http.ResponseWriter, r *http.Request) {
 	if radiusSecret == "" {
 		radiusSecret = s.cfg.RadiusSecret
 	}
+	if len(radiusSecret) < 8 {
+		fail("RADIUS-секрет должен быть не короче 8 символов")
+		return
+	}
 
 	if _, err := s.store.CreateAdmin(login, security.HashSecret(password)); err != nil {
 		fail("Не удалось создать администратора: логин уже занят")
@@ -82,7 +94,6 @@ func (s *Server) handleSetupSubmit(w http.ResponseWriter, r *http.Request) {
 		model.SettingTimezone:      timezone,
 		model.SettingPortalBaseURL: portalURL,
 		model.SettingSIPNumber:     sipNumber,
-		model.SettingRadiusSecret:  radiusSecret,
 		"setup_admin":              login,
 		"setup_completed_at":       strconvItoa(store.Now()),
 	}
@@ -91,11 +102,16 @@ func (s *Server) handleSetupSubmit(w http.ResponseWriter, r *http.Request) {
 		fail("Не удалось сохранить настройки")
 		return
 	}
+	if err := s.store.SetRadiusSecret(radiusSecret); err != nil {
+		s.log.Error("setup radius secret", "err", err)
+		fail("Не удалось сохранить RADIUS-секрет")
+		return
+	}
 	if err := s.store.SetSetting(model.SettingSetupComplete, "true"); err != nil {
 		fail("Не удалось завершить установку")
 		return
 	}
-	s.store.AddAudit(login, "setup.complete", "settings", "", "{}", clientIP(r))
+	s.store.AddAudit(login, "setup.complete", "settings", "", "{}", s.clientIP(r))
 
 	data := s.baseData(r)
 	data["Title"] = "Настройка завершена"
@@ -123,7 +139,7 @@ func (s *Server) handleLoginPage(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleLoginSubmit(w http.ResponseWriter, r *http.Request) {
-	ip := clientIP(r)
+	ip := s.clientIP(r)
 	if !s.loginAllowed(ip) {
 		http.Redirect(w, r, "/login?err="+urlQuery("Слишком много попыток, попробуйте позже"), http.StatusFound)
 		return
@@ -154,12 +170,16 @@ func (s *Server) handleLoginSubmit(w http.ResponseWriter, r *http.Request) {
 		MaxAge:   12 * 3600,
 		HttpOnly: true,
 		SameSite: http.SameSiteLaxMode,
-		Secure:   s.secureCookies(s.cfg.AdminBaseURL),
+		Secure:   s.secureCookies(s.cfg.AdminBaseURL) || r.TLS != nil,
 	})
 	http.Redirect(w, r, "/", http.StatusFound)
 }
 
 func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request) {
+	if !s.checkCSRF(r) {
+		redirectMsg(w, r, "/login", "", "CSRF-токен неверен")
+		return
+	}
 	if cookie, err := r.Cookie("hs_admin"); err == nil {
 		_ = s.store.DeleteAdminSession(cookie.Value)
 	}
@@ -170,7 +190,7 @@ func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request) {
 		MaxAge:   -1,
 		HttpOnly: true,
 		SameSite: http.SameSiteLaxMode,
-		Secure:   s.secureCookies(s.cfg.AdminBaseURL),
+		Secure:   s.secureCookies(s.cfg.AdminBaseURL) || r.TLS != nil,
 	})
 	http.Redirect(w, r, "/login?ok="+urlQuery("Вы вышли из системы"), http.StatusFound)
 }

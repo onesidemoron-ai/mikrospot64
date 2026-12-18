@@ -120,7 +120,7 @@ func remoteIP(r *http.Request) string {
 // authorized device see the plan, expiry and renewal form without repeating
 // phone verification.
 func (s *Server) deviceSession(r *http.Request) (model.RadiusSession, bool) {
-	ip := strings.TrimSpace(remoteIP(r))
+	ip := strings.TrimSpace(s.clientIP(r))
 	if ip == "" || ip == "127.0.0.1" || ip == "::1" {
 		return model.RadiusSession{}, false
 	}
@@ -196,11 +196,12 @@ func (s *Server) apiContext(w http.ResponseWriter, r *http.Request) {
 		adsBottom[i].ImageURL = asciiURL(adsBottom[i].ImageURL)
 		adsBottom[i].TargetURL = asciiURL(adsBottom[i].TargetURL)
 	}
+	ip := remoteIP(r)
 	for _, a := range ads {
-		_ = s.store.IncrementAdView(a.ID)
+		s.recordAdView(a.ID, ip)
 	}
 	for _, a := range adsBottom {
-		_ = s.store.IncrementAdView(a.ID)
+		s.recordAdView(a.ID, ip)
 	}
 	s.writeJSON(w, http.StatusOK, map[string]any{
 		"site_name":      s.baseData(r)["SiteName"],
@@ -246,6 +247,10 @@ func (s *Server) apiAuthStart(w http.ResponseWriter, r *http.Request) {
 	if !s.checkPortalMACOptional(w, r, req.MAC) {
 		return
 	}
+	if !s.rateAllow("auth-start:"+s.clientIP(r), 120, 600) {
+		s.writeError(w, r, http.StatusTooManyRequests, "rate_limited", "Слишком много попыток. Подождите немного.")
+		return
+	}
 	method := strings.TrimSpace(strings.ToLower(req.Method))
 	callEnabled := s.authPrimary() == model.MethodCall || s.authFallback() == model.MethodCall
 	if method == "" && callEnabled {
@@ -266,10 +271,7 @@ func (s *Server) apiAuthStart(w http.ResponseWriter, r *http.Request) {
 		s.writeError(w, r, http.StatusForbidden, "auth_disabled", "Авторизация по телефону отключена")
 		return
 	}
-	ip := req.IP
-	if ip == "" {
-		ip = clientIP(r)
-	}
+	ip := s.clientIP(r)
 	mac := s.macHash(req.MAC)
 	switch method {
 	case model.MethodCall:
@@ -375,11 +377,40 @@ func (s *Server) adDueForGrant(g model.Grant) bool {
 	return err == nil && info.AdDue
 }
 
+// ownsAuthRequest reports whether the caller is the device that created the
+// pending auth request. The request ID is a status lookup key, not a bearer
+// credential for another client.
+func (s *Server) ownsAuthRequest(r *http.Request, storedIP, storedMACHash string) bool {
+	rawMAC := strings.TrimSpace(r.URL.Query().Get("mac"))
+	if storedMACHash != "" && rawMAC != "" && s.macHash(rawMAC) == storedMACHash {
+		return true
+	}
+	if storedIP != "" && s.clientIP(r) == storedIP {
+		return true
+	}
+	return storedMACHash == "" && storedIP == ""
+}
+
 func (s *Server) apiAuthStatus(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	if id == "" {
 		s.writeError(w, r, http.StatusBadRequest, "bad_request", "Укажите ID запроса.")
 		return
+	}
+	if !s.rateAllow("auth-status:"+s.clientIP(r), 600, 600) {
+		s.writeError(w, r, http.StatusTooManyRequests, "rate_limited", "Слишком много запросов.")
+		return
+	}
+	if strings.HasPrefix(id, "ca_") {
+		if req, cerr := s.store.GetCallAuth(id); cerr == nil && !s.ownsAuthRequest(r, req.IP, req.MACHash) {
+			s.writeError(w, r, http.StatusNotFound, "not_found", "Запрос не найден.")
+			return
+		}
+	} else if strings.HasPrefix(id, "ar_") {
+		if req, rerr := s.store.GetAuthRequest(id); rerr == nil && !s.ownsAuthRequest(r, req.IP, req.MACHash) {
+			s.writeError(w, r, http.StatusNotFound, "not_found", "Запрос не найден.")
+			return
+		}
 	}
 	var (
 		status auth.Status
@@ -446,6 +477,10 @@ type voucherRequest struct {
 }
 
 func (s *Server) apiAuthVoucher(w http.ResponseWriter, r *http.Request) {
+	if !s.rateAllow("voucher:"+s.clientIP(r), 60, 600) {
+		s.writeError(w, r, http.StatusTooManyRequests, "rate_limited", "Слишком много попыток. Подождите немного.")
+		return
+	}
 	var req voucherRequest
 	if err := decodeJSON(r, &req); err != nil {
 		s.writeError(w, r, http.StatusBadRequest, "bad_request", "Некорректный запрос.")
@@ -484,6 +519,10 @@ type couponRequest struct {
 }
 
 func (s *Server) apiCouponRedeem(w http.ResponseWriter, r *http.Request) {
+	if !s.rateAllow("coupon:"+s.clientIP(r), 60, 600) {
+		s.writeError(w, r, http.StatusTooManyRequests, "rate_limited", "Слишком много попыток. Подождите немного.")
+		return
+	}
 	userID := ""
 	if grant, ok := s.grantFromRequest(r); ok {
 		userID = grant.UserID
@@ -526,17 +565,31 @@ func (s *Server) apiCouponRedeem(w http.ResponseWriter, r *http.Request) {
 }
 
 type couponPhoneRequest struct {
-	Phone string `json:"phone"`
-	Code  string `json:"code"`
-	MAC   string `json:"mac"`
+	Phone   string `json:"phone"`
+	Code    string `json:"code"`
+	MAC     string `json:"mac"`
+	Age18   bool   `json:"age18"`
+	Consent bool   `json:"consent"`
 }
 
 // apiCouponRedeemPhone allows a guest without an active plan/grant to redeem a
 // coupon by phone. This is the path shown after "тариф закончился".
 func (s *Server) apiCouponRedeemPhone(w http.ResponseWriter, r *http.Request) {
+	if !s.rateAllow("coupon-phone:"+s.clientIP(r), 60, 600) {
+		s.writeError(w, r, http.StatusTooManyRequests, "rate_limited", "Слишком много попыток. Подождите немного.")
+		return
+	}
 	var req couponPhoneRequest
 	if err := decodeJSON(r, &req); err != nil {
 		s.writeError(w, r, http.StatusBadRequest, "bad_request", "Некорректный запрос.")
+		return
+	}
+	if !req.Age18 {
+		s.writeError(w, r, http.StatusBadRequest, "age_required", "Подтвердите, что вам 18 лет.")
+		return
+	}
+	if !req.Consent {
+		s.writeError(w, r, http.StatusBadRequest, "consent_required", "Подтвердите согласие на сбор и хранение данных.")
 		return
 	}
 	if !s.checkPortalMACOptional(w, r, req.MAC) {
@@ -548,15 +601,35 @@ func (s *Server) apiCouponRedeemPhone(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	phoneHMAC := security.HMAC(s.cfg.MasterKey, e164)
-	phoneEnc, err := security.Encrypt(s.cfg.MasterKey, e164)
-	if err != nil {
-		s.writeError(w, r, http.StatusInternalServerError, "internal_error", "Не удалось обработать номер телефона.")
+	user, uerr := s.store.GetUserByPhoneHMAC(phoneHMAC)
+	if uerr == nil && user.Status != "active" {
+		s.writeError(w, r, http.StatusForbidden, "user_blocked", "Пользователь заблокирован.")
 		return
 	}
-	user, err := s.store.UpsertPhoneUser(phoneHMAC, phoneEnc)
-	if err != nil {
-		s.writeError(w, r, http.StatusInternalServerError, "internal_error", "Не удалось создать пользователя.")
-		return
+	if uerr != nil {
+		// Validate the coupon before creating any user or storing a phone
+		// number. New phone users can only be created by a plan coupon;
+		// top-up coupons require an existing entitlement.
+		coupon, cerr := s.auth.ValidateCoupon(req.Code)
+		if cerr != nil {
+			s.writeAuthError(w, r, cerr)
+			return
+		}
+		if coupon.Type != model.CouponPlan {
+			s.writeError(w, r, http.StatusConflict, "no_active_plan",
+				"Тариф закончился. Активируйте купон на тариф или обратитесь к администратору.")
+			return
+		}
+		phoneEnc, encErr := security.Encrypt(s.cfg.MasterKey, e164)
+		if encErr != nil {
+			s.writeError(w, r, http.StatusInternalServerError, "internal_error", "Не удалось обработать номер телефона.")
+			return
+		}
+		user, uerr = s.store.UpsertPhoneUser(phoneHMAC, phoneEnc)
+		if uerr != nil {
+			s.writeError(w, r, http.StatusInternalServerError, "internal_error", "Не удалось создать пользователя.")
+			return
+		}
 	}
 	result, err := s.auth.RedeemCoupon(user.ID, req.Code, s.macHash(req.MAC))
 	if err != nil {
@@ -640,6 +713,10 @@ func (s *Server) apiSessionStatus(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) apiSessionContinue(w http.ResponseWriter, r *http.Request) {
+	if r.Method == http.MethodGet && r.Header.Get("X-Portal-Fetch") != "1" {
+		s.writeError(w, r, http.StatusMethodNotAllowed, "bad_request", "Используйте POST-запрос.")
+		return
+	}
 	grant, ok := s.grantFromRequest(r)
 	if ok {
 		grant, ok = s.ensureGrant(w, grant)
@@ -722,6 +799,23 @@ func (s *Server) apiSessionContinue(w http.ResponseWriter, r *http.Request) {
 // apiSessionDevice lets the portal recognise a returning device by the MAC
 // passed by the HotSpot login page. It only reports the plan; the guest still
 // confirms the login.
+// sessionMACMatches reports whether the supplied MAC belongs to the active
+// RADIUS session. A MAC is only an additional binding factor, never a login
+// credential by itself.
+func (s *Server) sessionMACMatches(sess model.RadiusSession, rawMAC string) bool {
+	mac := strings.TrimSpace(rawMAC)
+	if mac == "" {
+		return false
+	}
+	if sess.MACHash != "" {
+		return s.macHash(mac) == sess.MACHash
+	}
+	if strings.TrimSpace(sess.MAC) == "" {
+		return false
+	}
+	return strings.EqualFold(security.NormalizeMAC(sess.MAC), security.NormalizeMAC(mac))
+}
+
 func (s *Server) apiSessionDevice(w http.ResponseWriter, r *http.Request) {
 	mac := strings.TrimSpace(r.URL.Query().Get("mac"))
 	if mac == "" {
@@ -731,7 +825,19 @@ func (s *Server) apiSessionDevice(w http.ResponseWriter, r *http.Request) {
 	if !s.checkPortalMACOptional(w, r, mac) {
 		return
 	}
-	u, err := s.store.GetUserByLastMAC(mac)
+	if !s.rateAllow("device-lookup:"+s.clientIP(r), 120, 600) {
+		s.writeError(w, r, http.StatusTooManyRequests, "rate_limited", "Слишком много запросов.")
+		return
+	}
+	// Resolve the device strictly by the active RADIUS session on the caller's
+	// IP, then require the supplied MAC to match it. An arbitrary MAC from the
+	// internet must not reveal or unlock another subscriber's session.
+	sess, ok := s.deviceSession(r)
+	if !ok || !s.sessionMACMatches(sess, mac) {
+		s.writeJSON(w, http.StatusOK, map[string]any{"found": false})
+		return
+	}
+	u, err := s.store.GetUser(sess.UserID)
 	if err != nil {
 		s.writeJSON(w, http.StatusOK, map[string]any{"found": false})
 		return
@@ -750,6 +856,7 @@ func (s *Server) apiSessionDevice(w http.ResponseWriter, r *http.Request) {
 		s.writeJSON(w, http.StatusOK, map[string]any{"found": false})
 		return
 	}
+	info.Username = sess.Username
 	s.writeJSON(w, http.StatusOK, map[string]any{"found": true, "session": info})
 }
 
@@ -759,16 +866,30 @@ type deviceConfirmRequest struct {
 }
 
 func (s *Server) apiSessionDeviceConfirm(w http.ResponseWriter, r *http.Request) {
+	if !s.rateAllow("device-confirm:"+s.clientIP(r), 60, 600) {
+		s.writeError(w, r, http.StatusTooManyRequests, "rate_limited", "Слишком много попыток. Подождите немного.")
+		return
+	}
 	var req deviceConfirmRequest
 	if err := decodeJSON(r, &req); err != nil {
 		s.writeError(w, r, http.StatusBadRequest, "bad_request", "Некорректный запрос.")
 		return
 	}
+	if strings.TrimSpace(req.MAC) == "" {
+		s.writeError(w, r, http.StatusBadRequest, "mac_required",
+			"Не удалось определить MAC-адрес. Откройте страницу через Wi-Fi HotSpot.")
+		return
+	}
 	if !s.checkPortalMACOptional(w, r, req.MAC) {
 		return
 	}
-	u, err := s.store.GetUserByLastMAC(req.MAC)
-	if err != nil {
+	sess, ok := s.deviceSession(r)
+	if !ok || !s.sessionMACMatches(sess, req.MAC) {
+		s.writeError(w, r, http.StatusNotFound, "device_not_found", "Устройство не найдено. Авторизуйтесь по номеру.")
+		return
+	}
+	u, err := s.store.GetUser(sess.UserID)
+	if err != nil || u.Status != "active" {
 		s.writeError(w, r, http.StatusNotFound, "device_not_found", "Устройство не найдено. Авторизуйтесь по номеру.")
 		return
 	}
@@ -791,7 +912,7 @@ func (s *Server) apiSessionDeviceConfirm(w http.ResponseWriter, r *http.Request)
 	s.setPortalIdentity(w, r, grant.UserID)
 	s.store.AddAuthEvent(store.AuthEvent{
 		UserID: u.ID, Username: grant.Username, Kind: "device_confirm",
-		IP: req.IP, MAC: security.NormalizeMAC(req.MAC),
+		IP: s.clientIP(r), MAC: security.NormalizeMAC(req.MAC),
 	})
 	s.inc("auth_device_total")
 	resp := map[string]any{
@@ -844,6 +965,10 @@ func (s *Server) apiSessionRestart(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) apiSessionLogout(w http.ResponseWriter, r *http.Request) {
+	if r.Method == http.MethodGet && r.Header.Get("X-Portal-Fetch") != "1" {
+		s.writeError(w, r, http.StatusMethodNotAllowed, "bad_request", "Используйте POST-запрос.")
+		return
+	}
 	userID := ""
 	if grant, ok := s.grantFromRequest(r); ok {
 		userID = grant.UserID
@@ -877,6 +1002,10 @@ func (s *Server) apiSessionLogout(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) apiAdsConfirm(w http.ResponseWriter, r *http.Request) {
+	if r.Method == http.MethodGet && r.Header.Get("X-Portal-Fetch") != "1" {
+		s.writeError(w, r, http.StatusMethodNotAllowed, "bad_request", "Используйте POST-запрос.")
+		return
+	}
 	grant, ok := s.grantFromRequest(r)
 	if !ok {
 		s.writeError(w, r, http.StatusUnauthorized, "session_required", "Сначала авторизуйтесь.")
@@ -940,10 +1069,11 @@ func (s *Server) apiAds(w http.ResponseWriter, r *http.Request) {
 		s.writeError(w, r, http.StatusInternalServerError, "internal_error", "Не удалось загрузить рекламу.")
 		return
 	}
+	ip := remoteIP(r)
 	for i := range ads {
 		ads[i].ImageURL = asciiURL(ads[i].ImageURL)
 		ads[i].TargetURL = asciiURL(ads[i].TargetURL)
-		_ = s.store.IncrementAdView(ads[i].ID)
+		s.recordAdView(ads[i].ID, ip)
 	}
 	s.writeJSON(w, http.StatusOK, map[string]any{"slot": slot, "ads": ads})
 }
