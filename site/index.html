@@ -3,10 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>MikroSpot64 — бесплатная авторизация Wi-Fi для MikroTik</title>
-  <meta name="description" content="MikroSpot64 — бесплатная система авторизации гостевого Wi-Fi для MikroTik HotSpot. Без подписки, данные на вашем оборудовании. Авторизация и RADIUS на MikroTik, точки доступа — любые с VLAN.">
-  <meta property="og:title" content="MikroSpot64 — бесплатная авторизация Wi-Fi для MikroTik">
-  <meta property="og:description" content="Гостевой Wi-Fi для отелей, кафе и клубов. Бесплатная программа, без абонентской платы. Авторизация на MikroTik, точки доступа MikroTik/UniFi/Omada с VLAN.">
+  <title>MikroSpot64 — бесплатная авторизация Wi-Fi для MikroTik по закону РФ</title>
+  <meta name="description" content="MikroSpot64 — бесплатная система авторизации гостевого Wi-Fi для MikroTik HotSpot по закону РФ. Вход по звонку, ваучеру, купону, логину или ручное подтверждение. Без подписки, данные на вашем оборудовании. RADIUS на MikroTik, точки доступа любые с VLAN.">
+  <meta property="og:title" content="MikroSpot64 — бесплатная авторизация Wi-Fi для MikroTik по закону РФ">
+  <meta property="og:description" content="Гостевой Wi-Fi для отелей, глэмпингов, кафе и клубов. Бесплатная программа без абонентской платы: звонок, ваучер, купон, пользователи и ручное подтверждение. Авторизация и RADIUS на MikroTik, точки доступа MikroTik/UniFi/Omada/Keenetic с VLAN.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://MikroSpot.ru/">
   <meta property="og:site_name" content="MikroSpot64">
@@ -351,11 +351,13 @@
           <h2>Для кого</h2>
           <p>Гостевой Wi-Fi, где гость подключается сам, а персонал не выдаёт пароли.</p>
         </div>
-        <div class="grid grid-4">
-          <div class="card"><div class="icon">🏨</div><h3>Отели и хостелы</h3><p>Wi-Fi в номерах и лобби, повторный вход без звонка, реклама услуг.</p></div>
+        <div class="grid grid-3">
+          <div class="card"><div class="icon">🏨</div><h3>Отели и хостелы</h3><p>Wi-Fi в номерах и лобби, гостевые дома, повторный вход без звонка, реклама услуг.</p></div>
           <div class="card"><div class="icon">☕</div><h3>Кафе и рестораны</h3><p>Быстрый доступ для гостей, купоны, реклама завтраков и акций.</p></div>
-          <div class="card"><div class="icon">🌿</div><h3>Загородные клубы</h3><p>Гостевая сеть на территории, тарифы на день и мероприятия.</p></div>
+          <div class="card"><div class="icon">🌿</div><h3>Глэмпинги и базы отдыха</h3><p>Гостевая сеть на территории, тарифы на день и мероприятия, ваучеры для гостей.</p></div>
           <div class="card"><div class="icon">💼</div><h3>Коворкинги и офисы</h3><p>Доступ для резидентов и гостей, ваучеры и логины сотрудников.</p></div>
+          <div class="card"><div class="icon">🏕️</div><h3>Загородные клубы</h3><p>Интернет для гостей и персонала, несколько филиалов и NAS в одной админке.</p></div>
+          <div class="card"><div class="icon">🚢</div><h3>Суда и Starlink</h3><p>Лимиты трафика и скорости для морских судов с ограниченным спутниковым каналом.</p></div>
         </div>
       </div>
     </section>
@@ -435,7 +437,8 @@
             <p>Входящий звонок, купон, ваучер, логин и пароль или ручное подтверждение администратором.</p>
             <ul>
               <li>Несколько SIP-транков</li>
-              <li>Любой формат номера</li>
+              <li>Ваучеры, купоны и локальные пользователи</li>
+              <li>Ручное подтверждение заявки</li>
               <li>Повторный вход по MAC</li>
             </ul>
           </div>
@@ -448,6 +451,7 @@
               <li>Ежедневный сброс трафика</li>
               <li>Фактическое время сессии</li>
               <li>Свой idle-timeout</li>
+              <li>Пример free: 1 ч, 1 ГБ, 10 Мбит → 4 Мбит</li>
             </ul>
           </div>
           <div class="card">
@@ -564,13 +568,18 @@
         <div class="sub-section">
           <div class="section-head">
             <h2 id="scenarios">Сценарии подключения</h2>
-            <p>Гостю выдают ваучер или он сам авторизуется по номеру телефона. Дальше всё зависит от выбранного сценария.</p>
+            <p>Гость авторизуется по звонку, ваучеру, логину и паролю, купону или заявке на ручное подтверждение. Дальше всё зависит от выбранного сценария.</p>
           </div>
           <div class="grid grid-3">
             <div class="card">
               <div class="icon">🎫</div>
               <h3>Ваучер на ресепшене</h3>
-              <p>Гость получает ваучер с логином и паролем и сразу входит с нужным тарифом на время пребывания.</p>
+              <p>Гость получает ваучер с логином и паролем и сразу входит с нужным тарифом на время пребывания. Ваучер можно распечатать на карточке с QR для Wi-Fi и быстрого входа.</p>
+            </div>
+            <div class="card">
+              <div class="icon">👤</div>
+              <h3>Пользователи</h3>
+              <p>Администратор создаёт локального пользователя с логином и паролем и назначает тариф — так же, как выдаёт ваучер. Гость вводит данные на портале.</p>
             </div>
             <div class="card">
               <div class="icon">📱</div>
@@ -578,9 +587,26 @@
               <p>Гость получает базовый бесплатный тариф, затем самостоятельно активирует нужный тариф через купон, выданный на ресепшене.</p>
             </div>
             <div class="card">
-              <div class="icon">🔄</div>
-              <h3>Продление у администратора</h3>
-              <p>По запросу гостя администратор продлевает действие тарифа без ввода купона.</p>
+              <div class="icon">☎</div>
+              <h3>Звонок на SIP-номер</h3>
+              <p>Гость вводит номер телефона, подтверждает согласие, звонит на SIP-номер — сервер сбрасывает вызов и сопоставляет Caller ID. Коды подтверждения не нужны.</p>
+            </div>
+            <div class="card">
+              <div class="icon">⏳</div>
+              <h3>Ручное подтверждение</h3>
+              <p>Если нет времени печатать ваучер или плохо ловит мобильная связь, гость нажимает «Нет звонка — запросить у администратора». Администратор выбирает тариф в разделе «Ожидают» и разрешает вход.</p>
+            </div>
+            <div class="card">
+              <div class="icon">🎟️</div>
+              <h3>Купон и смена тарифа</h3>
+              <p>Выданный тариф можно продлить или сменить купоном, а также задать трафик и скорость. Купон вводится вручную или через QR-код.</p>
+            </div>
+          </div>
+          <div class="callout" style="margin-top:16px">
+            <div class="callout-icon">📈</div>
+            <div>
+              <h3>Лимиты трафика и логи</h3>
+              <p>Например, стандартный бесплатный тариф даёт 1 час и 1 ГБ на скорости 10 Мбит; после исчерпания трафика скорость ограничивается до 4 Мбит без лимита или с дополнительным лимитом. Остатки видны в сессиях, на странице пользователя и на портале, а по каждому пользователю ведётся журнал подключений с IP, MAC, временем и объёмом трафика.</p>
             </div>
           </div>
         </div>
@@ -594,22 +620,23 @@
             <div class="card">
               <h3>Звонок на SIP-номер</h3>
               <ul>
-                <li>SIP-номер — около 300 ₽ в месяц;</li>
+                <li>SIP-номер — например, московский 499 у <a href="https://novofon.ru?ref=8d4720e2f19c9eacd64f4337fcc17980" target="_blank" rel="noopener">Novofon</a> за 290 ₽ в месяц;</li>
                 <li>звонок на номер обычно входит в тариф гостя;</li>
                 <li>трубка не поднимается: сервер сразу сбрасывает вызов;</li>
                 <li>Caller ID сопоставляется автоматически;</li>
                 <li>один номер обслуживает всех гостей филиала.</li>
               </ul>
-              <p class="muted">Цены и условия зависят от оператора и региона.</p>
+              <p class="muted">Нужен SIP-транк с корректным Caller ID. Цены и условия зависят от оператора и региона.</p>
             </div>
             <div class="card">
               <h3>Если звонок недоступен</h3>
               <ul>
                 <li>гость вводит ваучер, выданный на ресепшене;</li>
-                <li>или применяет купон на продление;</li>
+                <li>или входит по логину и паролю локального пользователя;</li>
+                <li>или применяет купон на продление или смену тарифа;</li>
                 <li>или оставляет заявку — её подтверждает администратор.</li>
               </ul>
-              <p class="muted">Три сценария закрывают подключение без кодов подтверждения.</p>
+              <p class="muted">Четыре сценария закрывают подключение без звонка и без SMS. SMS-авторизации нет и не планируется.</p>
             </div>
           </div>
           <div class="callout" style="margin-top:16px">
@@ -684,6 +711,13 @@
             <p>Нет обязательных платных модулей. В футере портала остаётся небольшая ссылка на разработчика — это наша реклама. Всё остальное — ваше.</p>
           </div>
         </div>
+        <div class="callout" style="margin-top:16px">
+          <div class="callout-icon" style="font-size:10px;font-weight:800">SIP</div>
+          <div>
+            <h3>SIP-номер — единственная внешняя плата</h3>
+            <p>Сам MikroSpot64 остаётся бесплатным. Для авторизации по звонку нужен внешний SIP-номер: в примере статьи — московский номер 499 у <a href="https://novofon.ru?ref=8d4720e2f19c9eacd64f4337fcc17980" target="_blank" rel="noopener">Novofon</a> за 290 ₽ в месяц, звонок на него обычно входит в тариф гостя. SMS-авторизации нет и не планируется: это самый дорогой канал (4–10 ₽ за сообщение), а USB-модемы операторы блокируют. Если SIP не нужен, остаются ваучеры, локальные пользователи, купоны и ручное подтверждение.</p>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -691,15 +725,16 @@
       <div class="container">
         <div class="section-head">
           <h2>Авторизация и RADIUS — на MikroTik</h2>
-          <p>MikroSpot64 создан для MikroTik HotSpot и RADIUS. Точки доступа могут быть MikroTik, UniFi, Omada или другие — если поддерживают VLAN. Это не универсальный captive portal для чужих шлюзов.</p>
+          <p>MikroSpot64 создан для MikroTik HotSpot и RADIUS. Точки доступа могут быть MikroTik, UniFi, Omada, Keenetic/Netcraze или другие — если поддерживают VLAN. Это не универсальный captive portal для чужих шлюзов.</p>
         </div>
         <div class="grid grid-3">
           <div class="card"><h3>RouterOS 7</h3><p>Контейнер ARM32, ARM64 или amd64 прямо на роутере. Нужен USB-порт для Flash-карты или PCIe/M.2 для NVMe и достаточный диск.</p></div>
           <div class="card"><h3>CHR и x86</h3><p>Виртуальный или физический сервер рядом с MikroTik. Подходит для MIPS-роутеров и случаев без USB/PCIe.</p></div>
           <div class="card"><h3>RADIUS</h3><p>MikroTik остаётся NAS: авторизация, accounting, CoA и Disconnect. Сервис управляет доступом и лимитами.</p></div>
+          <div class="card"><h3>Go · GitHub · Docker Hub</h3><p>Сервис написан на Go, протестирован и опубликован на GitHub и Docker Hub. Образы собираются для ARM32, ARM64 и amd64; база — SQLite, без обязательного облака.</p></div>
         </div>
         <div class="card" style="margin-top:16px">
-          <h3>Точки доступа: MikroTik, UniFi, Omada</h3>
+          <h3>Точки доступа: MikroTik, UniFi, Omada, Keenetic</h3>
           <p>Авторизация и RADIUS работают на MikroTik. Точки доступа могут быть любые, которые поддерживают VLAN и передают гостевой трафик на шлюз MikroTik.</p>
           <div class="ap-grid">
             <div class="ap-vendor">
@@ -749,105 +784,107 @@
       <div class="container">
         <div class="section-head">
           <h2>Установка</h2>
-          <p>Один вариант для MikroTik: контейнер на RouterOS 7 для ARM32, ARM64 или amd64. После запуска откройте мастер настройки и подключите HotSpot по RADIUS.</p>
+          <p>Один вариант для MikroTik: контейнер на RouterOS 7 для ARM32, ARM64 или amd64. Образ можно взять из Docker Hub <code>onesidemoron/mikrospot64:latest</code> или из <code>dist</code> на GitHub; после запуска откройте мастер настройки и подключите HotSpot по RADIUS.</p>
         </div>
 
         <div class="card">
           <h3>Контейнер на RouterOS 7</h3>
-          <p>Самый компактный вариант: сервис работает прямо на MikroTik. Нужен внешний накопитель — USB Flash или NVMe через PCIe/M.2.</p>
+          <p>Самый компактный вариант: сервис работает прямо на MikroTik. Нужен внешний накопитель — USB Flash или NVMe через PCIe/M.2 — и установленный пакет <code>container</code>. Готовый образ берётся из Docker Hub <code>onesidemoron/mikrospot64:latest</code>, поэтому загружать архив вручную не обязательно.</p>
           <ul>
-            <li>загрузите образ <code>hotspot-auth-standalone-arm32.tar</code>, <code>...-arm64.tar</code> или <code>...-amd64.tar</code> в Files;</li>
-            <li>создайте контейнер, veth-интерфейс, VLAN и окружение;</li>
-            <li>запустите контейнер и откройте <code>http://IP:8081/setup</code>;</li>
-            <li>полная последовательность команд — в примере ниже.</li>
+            <li>установите пакет <code>container</code> и включите режим контейнеров;</li>
+            <li>создайте <code>veth</code>, гостевой VLAN и DNS-запись <code>auth.1side.ru</code>;</li>
+            <li>настройте <code>/container config</code>, mounts и envs;</li>
+            <li>запустите контейнер из <code>onesidemoron/mikrospot64:latest</code>;</li>
+            <li>пройдите мастер настройки и сгенерируйте страницы HotSpot.</li>
           </ul>
-          <p><a class="btn btn-ghost" href="https://github.com/onesidemoron-ai/mikrospot64/tree/main/dist" target="_blank" rel="noopener">Скачать образы на GitHub</a></p>
+          <p>Образы ARM32/ARM64/amd64 также лежат в <a href="https://github.com/onesidemoron-ai/mikrospot64/tree/main/dist" target="_blank" rel="noopener">dist на GitHub</a> — если на роутере нет доступа к Docker Hub или нужен закреплённый тег.</p>
         </div>
 
         <details class="card" style="margin-top:16px">
-          <summary><b>Пример настройки MikroTik: ARM64 и amd64</b></summary>
-          <p style="margin:12px 0 6px">Ниже — рабочий пример с боевого hAP ax2. Для ARM64 используется <code>...-arm64.tar</code>, для CHR/x86 замените файл на <code>...-amd64.tar</code>. Путь <code>/usb1</code> замените на имя своего диска.</p>
-          <ol style="margin:7px 0 10px; padding-left:20px">
-            <li>Установите пакет <code>container</code> и включите режим: <code>/system/device-mode/update container=yes</code>.</li>
-            <li>Создайте каталоги <code>usb1/ld</code>, <code>usb1/td</code>, <code>usb1/hotspot</code>, <code>usb1/hotspot-data</code>.</li>
-            <li>Загрузите образ в Files.</li>
-            <li>Выполните конфиг ниже, заменив <code>CHANGE_ME</code> на RADIUS-секрет.</li>
-            <li>Запустите контейнер и откройте <code>http://172.16.40.3:8081/setup</code>.</li>
-          </ol>
-                    <h4 style="margin:14px 0 6px">1. Контейнер: каталоги, окружение и mounts</h4>
+          <summary><b>Подробная настройка MikroTik: контейнер, SIP и HotSpot</b></summary>
+          <p style="margin:12px 0 6px">Пример ниже повторяет подробную инструкцию. Имена <code>auth.1side.ru</code>, <code>vlan41</code>, <code>MikroSpot.ru</code>, сети <code>172.16.42.0/24</code> и <code>172.16.41.0/24</code> замените на свои. В примере контейнер получает адрес <code>172.16.42.3</code>, гостевой шлюз — <code>172.16.41.1</code>.</p>
+
+          <h4 style="margin:14px 0 6px">1. Подготовка RouterOS и накопителя</h4>
+          <p style="margin:0 0 8px">Перед настройкой обновите RouterOS до актуальной версии 7 Long-term. Установите пакет <code>container</code> (System → Packages → Apply Changes), затем включите режим контейнеров в New Terminal:</p>
+          <pre class="config"><code>/system/device-mode/update container=yes activation-timeout=1d</code></pre>
+          <p style="margin:8px 0">Перезапустите роутер по питанию или кнопкой Mode. USB Flash/NVMe отформатируйте в <code>ext4</code> (System → Disks); чем больше свободного места, тем лучше. В примере — Netac OnlyDisk 64 ГБ в hAP ax3.</p>
+
+          <h4 style="margin:14px 0 6px">2. VETH, VLAN и DNS-запись</h4>
+          <pre class="config"><code>/interface veth
+add address=172.16.42.3/24 comment=MikroSpot.ru container-mac-address=68:89:3D:33:E6:C1 dhcp=no gateway=172.16.42.1 gateway6="" mac-address=68:89:3D:33:E6:C0 name=veth-hs
+/ip dns static
+add address=172.16.42.3 name=auth.1side.ru type=A</code></pre>
+          <p style="margin:8px 0">Сеть контейнера изолируется отдельным VLAN через Bridge VLAN Filtering, шлюз вешается на VLAN-интерфейс. Для домена <code>auth.1side.ru</code> создаётся локальная A-запись на адрес контейнера.</p>
+
+          <h4 style="margin:14px 0 6px">3. Контейнер: config, mounts, envs и образ</h4>
           <pre class="config"><code>/container config
 set layer-dir=/usb1/ld registry-url=https://registry-1.docker.io tmpdir=/usb1/td
-/container envs
-add key=ADMIN_BASE_URL list=ENV_HS value=http://auth.example.ru:8081
-add key=APP_ENV list=ENV_HS value=prod
-add key=AUTH_PRIMARY list=ENV_HS value=call
-add key=CURRENCY list=ENV_HS value=RUB
-add key=DATA_DIR list=ENV_HS value=/data
-add key=HOTSPOT_HTML_DIR list=ENV_HS value=/hotspot-html
-add key=NETFLOW_ALLOWED_SOURCES list=ENV_HS value=172.16.40.1/32
-add key=NETFLOW_DB_PATH list=ENV_HS value=/data/netflow.db
-add key=NETFLOW_ENABLED list=ENV_HS value=true
-add key=NETFLOW_LISTEN list=ENV_HS value=:2055
-add key=NETFLOW_RETENTION_DAYS list=ENV_HS value=365
-add key=PORTAL_BASE_URL list=ENV_HS value=http://auth.example.ru:8080
-add key=RADIUS_SECRET list=ENV_HS value=CHANGE_ME
-add key=SIP_ENABLED list=ENV_HS value=true
-add key=SIP_EXTERNAL_IP list=ENV_HS value=""
-add key=SITE_NAME list=ENV_HS value=""
-add key=TZ list=ENV_HS value=Europe/Moscow
 /container mounts
-add dst=/data list=MOUNT_HS src=/usb1/hotspot-data</code></pre>
-          <h4 style="margin:14px 0 6px">2. Сеть HotSpot: DHCP, DNS, pool и NetFlow</h4>
-          <pre class="config"><code>/ip dhcp-server network
-add address=172.16.41.0/24 comment=DHCP-HotSpot dns-server=172.16.41.1 gateway=172.16.41.1
-/ip dns forwarders
-add dns-servers=77.88.8.7,77.88.8.3
-/ip pool
-add name=DHCP-HotSpot ranges=172.16.41.2-172.16.41.254
-/ip traffic-flow target
-add dst-address=172.16.40.3 src-address=172.16.40.1</code></pre>
-          <h4 style="margin:14px 0 6px">3. RADIUS</h4>
-          <pre class="config"><code>/radius
-add address=172.16.40.3 require-message-auth=no service=hotspot src-address=172.16.40.1
-/radius incoming
-set accept=yes</code></pre>
-          <h4 style="margin:14px 0 6px">4. veth, VLAN, адреса и DHCP</h4>
-          <pre class="config"><code>/interface veth
-add address=172.16.40.3/24 container-mac-address=68:89:3D:33:E6:C1 dhcp=no gateway=172.16.40.1 gateway6="" mac-address=68:89:3D:33:E6:C0 name=veth-hs
-/interface vlan
-add comment=HotSpot interface=bridgeLAN name=vlan41 vlan-id=41
+add dst=/data list=MOUNT_HS src=/usb1/hotspot-data
+add dst=/hotspot-html list=MOUNT_HOTSPOT src=/hotspot
+/container envs
+add list=ENV_HS key=ADMIN_BASE_URL value=http://auth.1side.ru:8081
+add list=ENV_HS key=HOTSPOT_HTML_DIR value=/hotspot-html
+add list=ENV_HS key=NETFLOW_ALLOWED_SOURCES value=172.16.42.1/32
+add list=ENV_HS key=NETFLOW_ENABLED value=false
+add list=ENV_HS key=PORTAL_BASE_URL value=http://auth.1side.ru:8080
+/container
+add dns=172.16.42.1 envlists=ENV_HS interface=veth-hs layer-dir="" mountlists=MOUNT_HS,MOUNT_HOTSPOT name=MikroSpot.ru remote-image=onesidemoron/mikrospot64:latest root-dir=/usb1/mikrospot64 start-on-boot=yes</code></pre>
+          <p class="muted" style="margin:8px 0">Каталог <code>/data</code> содержит базу, мастер-ключ и бэкапы — не кладите его внутрь <code>root-dir</code>, иначе <code>repull</code> удалит данные. Для NetFlow включите <code>NETFLOW_ENABLED=true</code> и при необходимости укажите <code>NETFLOW_ALLOWED_SOURCES</code>. Для закреплённой версии замените <code>latest</code> на <code>standalone-2.99.78-arm64</code>, <code>-arm32</code> или <code>-amd64</code>.</p>
+
+          <h4 style="margin:14px 0 6px">4. Мастер настройки, SIP и параметры</h4>
+          <ol style="margin:7px 0 10px; padding-left:20px">
+            <li>Откройте <code>http://auth.1side.ru:8081/</code> (или <code>/setup</code>): задайте логин и пароль администратора, название, часовой пояс, URL портала и RADIUS-секрет. Мастер сохранит настройки и покажет окно успешной настройки.</li>
+            <li>Войдите в админку и в разделе «Шаблон» сгенерируйте страницы HotSpot-портала.</li>
+            <li>Для звонков арендуйте SIP-номер: в статье используется московский 499 у <a href="https://novofon.ru?ref=8d4720e2f19c9eacd64f4337fcc17980" target="_blank" rel="noopener">Novofon</a> за 290 ₽ в месяц. Возьмите сервер <code>sip.novofon.ru</code>, номер и пароль, добавьте транк в разделе «SIP» и проверьте успешную регистрацию кнопкой теста.</li>
+            <li>В «Настройках» укажите имя Wi-Fi и пароль для печати в ваучерах, тексты «18+» и согласия на обработку данных (полный текст открывается на <code>/consent</code>), создайте тарифы, купоны и рекламу.</li>
+          </ol>
+
+          <h4 style="margin:14px 0 6px">5. MikroTik: гостевой VLAN, DHCP и DNS</h4>
+          <pre class="config"><code>/interface vlan
+add comment=MikroSpot.ru interface=bridgeLAN name=vlan41 vlan-id=41
 /ip address
-add address=172.16.41.1/24 comment=HotSpot interface=vlan41
+add address=172.16.41.1/24 comment=MikroSpot.ru interface=vlan41
+/ip pool
+add name=DHCP-MikroSpot.ru ranges=172.16.41.2-172.16.41.254
 /ip dhcp-server
-add address-pool=DHCP-HotSpot interface=vlan41 lease-time=8h name=DHCP-HotSpot
+add address-pool=DHCP-MikroSpot.ru interface=vlan41 lease-time=8h name=DHCP-MikroSpot.ru
+/ip dhcp-server network
+add address=172.16.41.0/24 comment=DHCP-MikroSpot.ru dns-server=172.16.41.1 gateway=172.16.41.1
 /ip dns
 set allow-remote-requests=yes</code></pre>
-          <h4 style="margin:14px 0 6px">5. Запуск контейнера</h4>
-          <pre class="config"><code>/container
-add dns=172.16.41.1 envlists=ENV_HS file=usb1/hotspot-auth-standalone-arm64.tar interface=veth-hs layer-dir="" logging=yes mountlists=MOUNT_HS,MOUNT_HOTSPOT name=hotspot-auth root-dir=/usb1/hotspot start-on-boot=yes user=0:0</code></pre>
-          <h4 style="margin:14px 0 6px">6. HotSpot и walled garden</h4>
-          <pre class="config"><code>/ip hotspot user profile
-set [ find default=yes ] add-mac-cookie=no keepalive-timeout=10s parent-queue=WAN queue-type=default-small status-autorefresh=30s
+
+          <h4 style="margin:14px 0 6px">6. RADIUS и QoS</h4>
+          <pre class="config"><code>/radius
+add address=172.16.42.3 require-message-auth=no secret=CHANGE_ME service=hotspot src-address=172.16.42.1
+/radius incoming
+set accept=yes
+/queue simple
+add dst=pppoe-out1 max-limit=50M/50M name=WAN queue=pcq-upload-default/pcq-download-default target=""</code></pre>
+          <p class="muted" style="margin:8px 0">В <code>secret=CHANGE_ME</code> укажите тот же RADIUS-секрет, что сохранён в мастере. <code>pppoe-out1</code> замените на интерфейс вашего провайдера (в примере — PPPoE).</p>
+
+          <h4 style="margin:14px 0 6px">7. HotSpot, профиль и walled-garden</h4>
+          <pre class="config"><code>/ip hotspot service-port
+set ftp disabled=yes
+/ip hotspot user profile
+set [ find default=yes ] add-mac-cookie=no keepalive-timeout=10s name=MikroSpot.ru parent-queue=WAN queue-type=pcq-download-default status-autorefresh=30s
 /ip hotspot profile
 set [ find default=yes ] login-by=http-chap,http-pap
-add hotspot-address=172.16.41.1 login-by=http-chap,http-pap name=hsprof1 radius-interim-update=20s use-radius=yes
+add hotspot-address=172.16.41.1 login-by=http-chap,http-pap name=MikroSpot.ru radius-interim-update=20s use-radius=yes
 /ip hotspot
-add address-pool=DHCP-HotSpot addresses-per-mac=1 disabled=no idle-timeout=8h1m interface=vlan41 keepalive-timeout=8h10s name=hotspot41 profile=hsprof1
+add address-pool=DHCP-MikroSpot.ru addresses-per-mac=1 disabled=no idle-timeout=8h1m interface=vlan41 keepalive-timeout=1h10s name=MikroSpot.ru profile=MikroSpot.ru
 /ip hotspot walled-garden
-add comment="place hotspot rules here" disabled=yes
-add dst-host=mikrotik.example.ru server=hotspot41
+add dst-host=mikrotik.1side.ru server=MikroSpot.ru
 /ip hotspot walled-garden ip
-add action=accept disabled=no dst-address=172.16.40.3 !dst-address-list !dst-port !protocol !src-address !src-address-list
-add action=accept disabled=no dst-address=176.124.212.25 !dst-address-list !dst-port !protocol !src-address !src-address-list
-/ip traffic-flow
-set active-flow-timeout=5m interfaces=vlan41</code></pre>
+add action=accept dst-address=172.16.42.3</code></pre>
+          <p class="muted" style="margin:8px 0">Если портал доступен по домену <code>auth.1side.ru</code>, добавьте и его в walled-garden до авторизации; адрес <code>172.16.42.3</code> уже разрешён. Тайминги и интерфейсы подберите под свою сеть.</p>
         </details>
 
         <div class="steps" style="margin-top:22px">
           <div class="step">
             <div>
               <h3>Пройдите мастер настройки</h3>
-              <p>Откройте <code>http://IP-СЕРВЕРА:8081/setup</code>. Мастер создаст администратора, сохранит RADIUS-секрет и завершит первичную настройку. После этого <code>/setup</code> закрывается.</p>
+              <p>Откройте <code>http://auth.1side.ru:8081/</code> или <code>http://IP-СЕРВЕРА:8081/setup</code>. Мастер создаст администратора, сохранит RADIUS-секрет и завершит первичную настройку. После этого <code>/setup</code> закрывается. Затем войдите в админку и в разделе «Шаблон» сгенерируйте страницы HotSpot-портала.</p>
             </div>
           </div>
           <div class="step">
@@ -859,8 +896,8 @@ set active-flow-timeout=5m interfaces=vlan41</code></pre>
 
 /radius incoming set accept=yes port=3799
 
-/ip hotspot profile set [find name=hsprof1] \
-  use-radius=yes radius-accounting=yes radius-interim-update=10s</code></div>
+/ip hotspot profile set [find name=MikroSpot.ru] \
+  use-radius=yes radius-accounting=yes radius-interim-update=20s</code></div>
             </div>
           </div>
           <div class="step">
@@ -874,8 +911,8 @@ add action=accept dst-host=&lt;ДОМЕН-ПОРТАЛА&gt;</code></div>
           </div>
           <div class="step">
             <div>
-              <h3>Настройте вход и тарифы</h3>
-              <p>Создайте SIP-транк для звонков, купоны или ваучеры, тарифы и рекламу. Для HTTPS используйте домен и сертификат в разделе TLS.</p>
+              <h3>Настройте вход, тарифы и портал</h3>
+              <p>Создайте SIP-транк для звонков, локальных пользователей, ваучеры, купоны, тарифы и рекламу. В «Настройках» укажите имя Wi-Fi и пароль для печати ваучеров, тексты «18+» и согласия на обработку данных (полный текст — на <code>/consent</code>). Для HTTPS используйте домен и сертификат в разделе TLS.</p>
             </div>
           </div>
         </div>
@@ -889,6 +926,8 @@ add action=accept dst-host=&lt;ДОМЕН-ПОРТАЛА&gt;</code></div>
             <tbody>
               <tr><td><code>8080</code></td><td>HTTP</td><td>Портал гостей, публичный API и вебхуки</td></tr>
               <tr><td><code>8081</code></td><td>HTTP</td><td>Мастер настройки и админка. Держите в LAN</td></tr>
+              <tr><td><code>8443</code></td><td>HTTPS</td><td>Портал гостей по HTTPS, если настроен TLS</td></tr>
+              <tr><td><code>8444</code></td><td>HTTPS</td><td>Админка по HTTPS, если настроен TLS</td></tr>
               <tr><td><code>1812</code></td><td>UDP</td><td>RADIUS authentication</td></tr>
               <tr><td><code>1813</code></td><td>UDP</td><td>RADIUS accounting</td></tr>
               <tr><td><code>3799</code></td><td>UDP</td><td>RADIUS CoA / Disconnect</td></tr>
@@ -912,20 +951,21 @@ add action=accept dst-host=&lt;ДОМЕН-ПОРТАЛА&gt;</code></div>
           <table>
             <thead><tr><th>Гостей в сутки</th><th>vCPU</th><th>RAM</th><th>Диск</th><th>Вариант</th></tr></thead>
             <tbody>
-              <tr><td>10</td><td>1</td><td>256–512 МБ</td><td>8–16 ГБ</td><td>hAP ax2 / ax3 / RB5009</td></tr>
-              <tr><td>20</td><td>1</td><td>512 МБ</td><td>16–32 ГБ</td><td>hAP ax3 / RB5009</td></tr>
-              <tr><td>50</td><td>1–2</td><td>512 МБ–1 ГБ</td><td>32–64 ГБ</td><td>RB5009 / CCR2004 / CHR</td></tr>
-              <tr><td>100</td><td>2</td><td>1–2 ГБ</td><td>64 ГБ</td><td>CCR2004 / CHR</td></tr>
+              <tr><td>10</td><td>1</td><td>256–512 МБ</td><td>8–16 ГБ</td><td>hAP ax3</td></tr>
+              <tr><td>20</td><td>1</td><td>512 МБ</td><td>16–32 ГБ</td><td>hAP be3 Media</td></tr>
+              <tr><td>50</td><td>1–2</td><td>512 МБ–1 ГБ</td><td>32–64 ГБ</td><td>RB5009 (без Wi-Fi) + AP</td></tr>
+              <tr><td>100</td><td>2</td><td>1–2 ГБ</td><td>64 ГБ</td><td>CCR2116 (без Wi-Fi) / CHR</td></tr>
               <tr><td>500</td><td>4</td><td>4 ГБ</td><td>128–256 ГБ SSD</td><td>CHR / x86-сервер</td></tr>
             </tbody>
           </table>
         </div>
+        <p class="muted" style="margin-top:12px">Рекомендованное оборудование из подробной инструкции: <b>hAP ax3</b> — базовый минимум, <b>hAP be3 Media</b> — идеальный минимум, <b>RB5009</b> без Wi-Fi — для большинства сетей, <b>CCR2116</b> без Wi-Fi — с большим запасом. Если роутер старой архитектуры — установите CHR на виртуальный сервер. Перед настройкой обновите RouterOS до актуальной версии 7 Long-term: <a href="https://xn----7sba7aachdbqfnhtigrl.xn--p1ai/%d0%be%d0%b1%d0%bd%d0%be%d0%b2%d0%b8%d1%82%d1%8c-mikrotik/" target="_blank" rel="noopener">инструкция по обновлению</a>. USB Flash/NVMe отформатируйте в ext4 (в примере — Netac OnlyDisk 64 ГБ).</p>
         <div class="grid grid-2" style="margin-top:16px">
           <div class="card">
             <h3>Обязательно</h3>
             <ul>
-              <li>MikroTik RouterOS 7 ARM32/ARM64/amd64 — для установки на роутер;</li>
-              <li>USB-порт для Flash-карты или PCIe/M.2 для NVMe — если ставите контейнер на роутер;</li>
+              <li>MikroTik RouterOS 7 ARM32/ARM64/amd64 — для установки на роутер (рекомендуется актуальный Long-term);</li>
+              <li>USB-порт для Flash-карты или PCIe/M.2 для NVMe — если ставите контейнер на роутер; лучше отформатировать накопитель в ext4;</li>
               <li>ARM32 (ARMv7), ARM64 или amd64;</li>
               <li>SIP-транк с корректным Caller ID — для входа по звонку;</li>
               <li>домен и сертификат — для публичного HTTPS-портала.</li>
@@ -944,7 +984,7 @@ add action=accept dst-host=&lt;ДОМЕН-ПОРТАЛА&gt;</code></div>
           <div class="callout-icon" style="font-size:9px;font-weight:800">USB</div>
           <div>
             <h3>Если ставите контейнер прямо на MikroTik</h3>
-            <p>Нужен USB-порт для Flash-карты/накопителя или PCIe/M.2 слот для NVMe SSD. Без такого накопителя контейнеру и базе негде разместиться. В этом случае установите систему на CHR, VPS или отдельный сервер — MikroTik будет работать как NAS по RADIUS.</p>
+            <p>Нужен USB-порт для Flash-карты/накопителя или PCIe/M.2 слот для NVMe SSD. Без такого накопителя контейнеру и базе негде разместиться. В примере используется Netac OnlyDisk 64 ГБ в hAP ax3 (System → Disks, форматирование в ext4). Если накопителя нет или роутер старый — установите систему на CHR, VPS или отдельный сервер; MikroTik будет работать как NAS по RADIUS.</p>
           </div>
         </div>
       </div>
@@ -957,12 +997,12 @@ add action=accept dst-host=&lt;ДОМЕН-ПОРТАЛА&gt;</code></div>
           <p>Чтобы не было сюрпризов при выборе решения.</p>
         </div>
         <div class="grid grid-3">
-          <div class="card"><h3>Шлюз — MikroTik</h3><p>Авторизация и RADIUS работают на MikroTik. Точки доступа могут быть UniFi, Omada и другие с VLAN. Другие шлюзы авторизации не поддерживаются.</p></div>
+          <div class="card"><h3>Шлюз — MikroTik</h3><p>Авторизация и RADIUS работают на MikroTik. Точки доступа могут быть MikroTik, UniFi, Omada, Keenetic/Netcraze и другие с VLAN. Другие шлюзы авторизации не поддерживаются.</p></div>
           <div class="card"><h3>MIPS</h3><p>На MIPS-роутерах контейнер не запустится. Нужен ARM32/ARM64/amd64, CHR или внешний сервер.</p></div>
-          <div class="card"><h3>Звонок требует SIP</h3><p>Нужен SIP-транк и корректный Caller ID. Без SIP остаются ваучеры, купоны и ручное подтверждение администратором.</p></div>
-          <div class="card"><h3>HTTPS</h3><p>Для публичного портала нужен домен и сертификат.</p></div>
-          <div class="card"><h3>FTP</h3><p>Передаёт данные без шифрования. Используйте доверенную сеть или VPN.</p></div>
-          <div class="card"><h3>MAC можно подделать</h3><p>Подтверждение по MAC удобно, но это гостевой сценарий, а не строгая идентификация.</p></div>
+          <div class="card"><h3>Звонок требует SIP</h3><p>Нужен SIP-транк с корректным Caller ID. SMS-авторизации нет и не планируется: это дорогой и нестабильный канал. Без SIP остаются ваучеры, купоны, локальные пользователи и ручное подтверждение администратором.</p></div>
+          <div class="card"><h3>HTTPS</h3><p>Для публичного портала нужен домен и сертификат. Для локальной сети можно начать с HTTP, а TLS настроить позже в разделе «TLS».</p></div>
+          <div class="card"><h3>FTP/FTPS</h3><p>Резервные копии выгружаются по FTP; по умолчанию используется FTPS (AUTH TLS). Если FTP-сервер не поддерживает TLS, выгрузка не пройдёт, пока шифрование не отключат в настройках.</p></div>
+          <div class="card"><h3>Повторный вход по MAC</h3><p>Подтверждение устройства по MAC привязано к активной RADIUS-сессии и IP клиента. Это удобный гостевой сценарий, но не строгая идентификация без телефона/ваучера.</p></div>
         </div>
       </div>
     </section>
@@ -979,7 +1019,7 @@ add action=accept dst-host=&lt;ДОМЕН-ПОРТАЛА&gt;</code></div>
           </details>
           <details>
             <summary>Как гость подтверждает номер?</summary>
-            <p>Входящим звонком на SIP-номер. Если звонок недоступен — ваучером, купоном или заявкой, которую подтверждает администратор.</p>
+            <p>Входящим звонком на SIP-номер. Если звонок недоступен — ваучером, логином и паролем локального пользователя, купоном или заявкой, которую подтверждает администратор.</p>
           </details>
           <details>
             <summary>Нужен ли ClickHouse?</summary>
@@ -990,8 +1030,16 @@ add action=accept dst-host=&lt;ДОМЕН-ПОРТАЛА&gt;</code></div>
             <p>Если роутер MIPS, контейнер на нём не запустится. Поставьте систему на CHR, VPS или отдельный сервер, а MikroTik направьте на неё по RADIUS. ARM32-роутеры с ARMv7 поддерживаются контейнером.</p>
           </details>
           <details>
+            <summary>Почему нет SMS-авторизации?</summary>
+            <p>SMS — самый дорогой канал подтверждения: 4–10 ₽ за одно сообщение, а рассылка через USB-модемы блокируется операторами. Поэтому в MikroSpot64 остались звонок, ваучеры, локальные пользователи, купоны и ручное подтверждение администратором. Для звонка нужен только внешний SIP-номер.</p>
+          </details>
+          <details>
             <summary>Где взять образ и инструкции?</summary>
-            <p>Образы ARM32/ARM64/amd64, скрипты RouterOS и инструкции лежат в GitHub: <a href="https://github.com/onesidemoron-ai/mikrospot64/tree/main/dist" target="_blank" rel="noopener">github.com/onesidemoron-ai/mikrospot64 → dist</a>. Для самостоятельной установки используйте раздел «Установка»; если нужен результат под ключ — закажите настройку.</p>
+            <p>Образы ARM32/ARM64/amd64, скрипты RouterOS и инструкции лежат в GitHub: <a href="https://github.com/onesidemoron-ai/mikrospot64/tree/main/dist" target="_blank" rel="noopener">github.com/onesidemoron-ai/mikrospot64 → dist</a>, а готовый multi-arch образ — на <a href="https://hub.docker.com/r/onesidemoron/mikrospot64" target="_blank" rel="noopener">Docker Hub</a> (<code>onesidemoron/mikrospot64:latest</code>). Для самостоятельной установки используйте раздел «Установка»; если нужен результат под ключ — закажите настройку.</p>
+          </details>
+          <details>
+            <summary>Какое оборудование выбрать?</summary>
+            <p>В подробной инструкции рекомендуются hAP ax3 (базовый минимум), hAP be3 Media (идеальный минимум), RB5009 без Wi-Fi (для большинства сетей) и CCR2116 без Wi-Fi (с большим запасом). Если роутер старый или MIPS — поставьте CHR/систему на отдельный сервер. Для контейнера нужен USB Flash или NVMe, отформатированный в ext4; в примере используется Netac OnlyDisk 64 ГБ в hAP ax3.</p>
           </details>
         </div>
       </div>
