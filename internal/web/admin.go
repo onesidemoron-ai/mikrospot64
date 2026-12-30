@@ -3,6 +3,7 @@ package web
 import (
 	"context"
 	"encoding/base64"
+	"errors"
 	"fmt"
 	"math"
 	"net"
@@ -17,6 +18,7 @@ import (
 
 	"github.com/skip2/go-qrcode"
 
+	"hotspot/internal/auth"
 	"hotspot/internal/backup"
 	"hotspot/internal/model"
 	"hotspot/internal/netflow"
@@ -686,7 +688,7 @@ func (s *Server) adminVoucherCreate(w http.ResponseWriter, r *http.Request) {
 		if login == "" {
 			for attempt := 0; attempt < 20; attempt++ {
 				candidate := prefix + strings.ToUpper(security.RandomHex(4))
-				if _, err := s.store.GetVoucherByLogin(candidate); err != nil {
+				if !s.voucherLoginTaken(candidate) {
 					login = candidate
 					break
 				}
@@ -696,11 +698,9 @@ func (s *Server) adminVoucherCreate(w http.ResponseWriter, r *http.Request) {
 			redirectMsg(w, r, "/vouchers", "", "Не удалось сгенерировать уникальный логин")
 			return
 		}
-		if i == 0 && customLogin != "" {
-			if _, err := s.store.GetVoucherByLogin(customLogin); err == nil {
-				redirectMsg(w, r, "/vouchers", "", "Ваучер с таким логином уже существует")
-				return
-			}
+		if i == 0 && customLogin != "" && s.voucherLoginTaken(customLogin) {
+			redirectMsg(w, r, "/vouchers", "", "Логин уже занят пользователем или ваучером")
+			return
 		}
 		password := customPassword
 		if password == "" {
@@ -755,6 +755,23 @@ func (s *Server) adminVoucherCreate(w http.ResponseWriter, r *http.Request) {
 }
 
 func newVoucherID() string { return "v_" + security.RandomHex(10) }
+
+// voucherLoginTaken reports whether a login is already used by a voucher,
+// a local user, or a HotSpot grant username. VoucherLogin checks local users
+// before vouchers, so allowing an overlap would create a voucher whose
+// password can never be used.
+func (s *Server) voucherLoginTaken(login string) bool {
+	if _, err := s.store.GetVoucherByLogin(login); err == nil {
+		return true
+	}
+	if _, err := s.store.GetUserByLogin(login); err == nil {
+		return true
+	}
+	if _, err := s.store.GetGrantByUsername(login); err == nil {
+		return true
+	}
+	return false
+}
 
 func (s *Server) adminVoucherRevoke(w http.ResponseWriter, r *http.Request) {
 	if !s.checkCSRF(r) {
@@ -2337,7 +2354,7 @@ func (s *Server) adminUserCreateLocal(w http.ResponseWriter, r *http.Request) {
 	_ = r.ParseForm()
 	u, err := s.auth.CreateLocalUser(r.FormValue("login"), r.FormValue("password"), r.FormValue("plan_id"))
 	if err != nil {
-		redirectMsg(w, r, "/users", "", "Не удалось создать пользователя: "+err.Error())
+		redirectMsg(w, r, "/users", "", "Не удалось создать пользователя: "+localUserErrorMessage(err))
 		return
 	}
 	s.audit(r, "user.create_local", u.ID)
@@ -2352,11 +2369,26 @@ func (s *Server) adminUserPassword(w http.ResponseWriter, r *http.Request) {
 	_ = r.ParseForm()
 	userID := r.FormValue("user_id")
 	if err := s.auth.SetUserPassword(userID, r.FormValue("password")); err != nil {
-		redirectMsg(w, r, "/users", "", "Не удалось изменить пароль: "+err.Error())
+		redirectMsg(w, r, "/users", "", "Не удалось изменить пароль: "+localUserErrorMessage(err))
 		return
 	}
 	s.audit(r, "user.set_password", userID)
 	redirectMsg(w, r, "/users", "Пароль изменён", "")
+}
+
+func localUserErrorMessage(err error) string {
+	switch {
+	case errors.Is(err, auth.ErrInvalidLogin):
+		return "логин должен быть от 3 до 32 символов: латиница, цифры, точка, дефис или подчёркивание"
+	case errors.Is(err, auth.ErrWeakPassword):
+		return "пароль должен быть не короче 12 символов"
+	case errors.Is(err, auth.ErrLoginTaken):
+		return "такой логин уже занят"
+	case errors.Is(err, auth.ErrNoActivePlan):
+		return "выбранный тариф не найден или отключён"
+	default:
+		return err.Error()
+	}
 }
 
 func (s *Server) adminUserExpiry(w http.ResponseWriter, r *http.Request) {

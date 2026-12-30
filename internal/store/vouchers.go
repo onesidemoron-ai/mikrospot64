@@ -54,9 +54,11 @@ func scanVoucher(row scanner) (model.Voucher, error) {
 	return v, err
 }
 
-// GetVoucherByLogin returns a voucher by login.
+// GetVoucherByLogin returns a voucher by login. Logins are matched
+// case-insensitively because generated voucher codes contain uppercase hex
+// characters while guests usually type them in lowercase on a phone.
 func (s *Store) GetVoucherByLogin(login string) (model.Voucher, error) {
-	return scanVoucher(s.db.QueryRow(`SELECT `+voucherColumns+` FROM vouchers WHERE login = ?`, login))
+	return scanVoucher(s.db.QueryRow(`SELECT `+voucherColumns+` FROM vouchers WHERE login = ? COLLATE NOCASE`, login))
 }
 
 // GetVoucher returns a voucher by id.

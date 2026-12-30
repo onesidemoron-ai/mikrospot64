@@ -177,10 +177,10 @@ func TestVoucherLoginAndCouponTime(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := svc.VoucherLogin("guest-1", "wrong", ""); err != ErrVoucherInvalid {
+	if _, err := svc.VoucherLogin("GUEST-1", "wrong", ""); err != ErrVoucherInvalid {
 		t.Fatalf("wrong password error = %v", err)
 	}
-	grant, err := svc.VoucherLogin("guest-1", "secret-pass", "")
+	grant, err := svc.VoucherLogin("GUEST-1", "secret-pass", "")
 	if err != nil {
 		t.Fatalf("voucher login: %v", err)
 	}

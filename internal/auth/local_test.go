@@ -46,7 +46,7 @@ func TestCreateLocalUser(t *testing.T) {
 	if !security.VerifySecret(got.PasswordHash, "newsecret1234") {
 		t.Fatal("password was not changed")
 	}
-	guest, err := svc.VoucherLogin("guest1", "newsecret1234", "")
+	guest, err := svc.VoucherLogin("GUEST1", "newsecret1234", "")
 	if err != nil {
 		t.Fatal(err)
 	}

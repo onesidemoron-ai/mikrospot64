@@ -67,9 +67,10 @@ func (s *Store) GetUserByPhoneHMAC(hmac string) (model.User, error) {
 	return scanUser(s.db.QueryRow(`SELECT `+userColumns+` FROM users WHERE phone_hmac = ?`, hmac))
 }
 
-// GetUserByLogin looks up a login (voucher/guest) user.
+// GetUserByLogin looks up a login (local/voucher/guest) user. Matched
+// case-insensitively to match guest expectations on mobile keyboards.
 func (s *Store) GetUserByLogin(login string) (model.User, error) {
-	return scanUser(s.db.QueryRow(`SELECT `+userColumns+` FROM users WHERE login = ?`, login))
+	return scanUser(s.db.QueryRow(`SELECT `+userColumns+` FROM users WHERE login = ? COLLATE NOCASE`, login))
 }
 
 // GetUserByGrantUsername resolves the user behind a HotSpot grant username

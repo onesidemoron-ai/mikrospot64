@@ -1,6 +1,7 @@
 package web
 
 import (
+	"encoding/json"
 	"io"
 	"log/slog"
 	"net/http"
@@ -724,6 +725,149 @@ func TestSetupLoginAndPlanCreation(t *testing.T) {
 	}
 	if got := planCardLimits(plans[0]); got != "" && !strings.Contains(body, got) {
 		t.Fatalf("print card must show plan limits %q", got)
+	}
+}
+
+func TestManualUserAndVoucherCreationAndLogin(t *testing.T) {
+	srv, st, _ := testServer(t)
+	adminTS := httptest.NewServer(srv.AdminHandler())
+	defer adminTS.Close()
+	publicTS := httptest.NewServer(srv.PublicHandler())
+	defer publicTS.Close()
+	jar, _ := cookiejar.New(nil)
+	client := &http.Client{Jar: jar}
+
+	post := func(base, path string, form url.Values) *http.Response {
+		t.Helper()
+		resp, err := client.PostForm(base+path, form)
+		if err != nil {
+			t.Fatalf("POST %s: %v", path, err)
+		}
+		return resp
+	}
+	read := func(resp *http.Response) string {
+		t.Helper()
+		defer resp.Body.Close()
+		body, err := io.ReadAll(resp.Body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(body)
+	}
+	csrfFrom := func(body string) string {
+		t.Helper()
+		m := regexp.MustCompile(`name="csrf" value="([^"]+)"`).FindStringSubmatch(body)
+		if len(m) != 2 {
+			t.Fatal("csrf token not found")
+		}
+		return m[1]
+	}
+	authPublic := func(login, password string) *http.Response {
+		t.Helper()
+		payload, _ := json.Marshal(map[string]string{"login": login, "password": password, "mac": ""})
+		resp, err := http.Post(publicTS.URL+"/api/v1/auth/voucher", "application/json", strings.NewReader(string(payload)))
+		if err != nil {
+			t.Fatalf("public auth: %v", err)
+		}
+		return resp
+	}
+
+	body := read(post(adminTS.URL, "/setup", url.Values{
+		"login": {"admin"}, "password": {"SuperSecretPass123"}, "password2": {"SuperSecretPass123"},
+		"site_name": {"Test WiFi"}, "timezone": {"UTC"}, "currency": {"RUB"},
+		"portal_base_url": {"http://portal.test"}, "radius_secret": {"radius-test-secret"},
+	}))
+	if !strings.Contains(body, "Настройка завершена") {
+		t.Fatalf("setup failed: %s", body)
+	}
+	body = read(post(adminTS.URL, "/login", url.Values{
+		"login": {"admin"}, "password": {"SuperSecretPass123"},
+	}))
+	if !strings.Contains(body, "Обзор") {
+		t.Fatalf("admin login failed: %s", body)
+	}
+
+	plan, err := st.GetPlanByCode("voucher")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	resp, err := client.Get(adminTS.URL + "/users")
+	if err != nil {
+		t.Fatal(err)
+	}
+	body = read(resp)
+	if !strings.Contains(body, `name="password" type="password" required minlength="12"`) {
+		t.Fatal("user creation form does not advertise the 12-character minimum")
+	}
+	csrf := csrfFrom(body)
+
+	body = read(post(adminTS.URL, "/users/local", url.Values{
+		"csrf": {csrf}, "login": {"GuestOne"}, "password": {"short123"}, "plan_id": {plan.ID},
+	}))
+	if !strings.Contains(body, "не короче 12 символов") {
+		t.Fatalf("short local password was not explained in Russian: %s", body)
+	}
+	if _, err := st.GetUserByLogin("GuestOne"); err == nil {
+		t.Fatal("local user with a short password was created")
+	}
+	body = read(post(adminTS.URL, "/users/local", url.Values{
+		"csrf": {csrf}, "login": {"GuestOne"}, "password": {"SecretPass123"}, "plan_id": {plan.ID},
+	}))
+	if !strings.Contains(body, "Локальный пользователь создан") {
+		t.Fatalf("local user creation failed: %s", body)
+	}
+
+	resp = authPublic("guestone", "SecretPass123")
+	body = read(resp)
+	if resp.StatusCode != http.StatusOK || !strings.Contains(body, `"status":"verified"`) {
+		t.Fatalf("case-insensitive local login failed: %d %s", resp.StatusCode, body)
+	}
+
+	resp, err = client.Get(adminTS.URL + "/vouchers")
+	if err != nil {
+		t.Fatal(err)
+	}
+	body = read(resp)
+	if !strings.Contains(body, `name="password" minlength="10"`) {
+		t.Fatal("voucher creation form does not advertise the 10-character minimum")
+	}
+	csrf = csrfFrom(body)
+
+	voucherForm := func(login, password string) url.Values {
+		return url.Values{
+			"csrf": {csrf}, "plan_id": {plan.ID}, "count": {"1"}, "prefix": {"v-"},
+			"login": {login}, "password": {password}, "max_uses": {"1"},
+		}
+	}
+	body = read(post(adminTS.URL, "/vouchers/create", voucherForm("guestone", "VoucherPass123")))
+	if !strings.Contains(body, "Логин уже занят") {
+		t.Fatalf("voucher colliding with local user was accepted: %s", body)
+	}
+	body = read(post(adminTS.URL, "/vouchers/create", voucherForm("V-ABC12345", "VoucherPass123")))
+	if !strings.Contains(body, "Ваучеры созданы") {
+		t.Fatalf("manual voucher creation failed: %s", body)
+	}
+	if _, err := st.GetVoucherByLogin("v-abc12345"); err != nil {
+		t.Fatalf("voucher was not stored case-insensitively: %v", err)
+	}
+
+	resp = authPublic("v-abc12345", "VoucherPass123")
+	body = read(resp)
+	if resp.StatusCode != http.StatusOK || !strings.Contains(body, `"status":"verified"`) {
+		t.Fatalf("case-insensitive voucher login failed: %d %s", resp.StatusCode, body)
+	}
+
+	resp, err = client.Get(adminTS.URL + "/users")
+	if err != nil {
+		t.Fatal(err)
+	}
+	csrf = csrfFrom(read(resp))
+	body = read(post(adminTS.URL, "/users/local", url.Values{
+		"csrf": {csrf}, "login": {"V-abc12345"}, "password": {"SecretPass123"}, "plan_id": {plan.ID},
+	}))
+	if !strings.Contains(body, "такой логин уже занят") {
+		t.Fatalf("local user colliding with voucher was accepted: %s", body)
 	}
 }
 

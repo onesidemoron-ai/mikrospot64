@@ -9,7 +9,7 @@
     <form method="post" action="/users/local" class="form grid-form">
       <input type="hidden" name="csrf" value="{{.CSRF}}">
       <label>Логин <input name="login" required minlength="3" maxlength="32" pattern="[A-Za-z0-9._-]+" placeholder="guest1"></label>
-      <label>Пароль <input name="password" type="password" required minlength="6" placeholder="минимум 6 символов"></label>
+      <label>Пароль <input name="password" type="password" required minlength="12" placeholder="минимум 12 символов"></label>
       <label>Тариф
         <select name="plan_id">
           <option value="">— без тарифа —</option>
@@ -138,7 +138,7 @@
               <form method="post" action="/users/password" class="form">
                 <input type="hidden" name="csrf" value="{{$.CSRF}}">
                 <input type="hidden" name="user_id" value="{{.ID}}">
-                <label>Новый пароль <input type="password" name="password" minlength="6" required></label>
+                <label>Новый пароль <input type="password" name="password" minlength="12" placeholder="минимум 12 символов" required></label>
                 <button class="btn small ghost" type="submit">Сменить пароль</button>
               </form>
               {{end}}
